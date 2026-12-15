@@ -1,0 +1,15 @@
+DualNet probe run 9316e3a9-68ec-4533-ac1c-06c85b27b4fb
+Device: 25057PC09I Android 16 (SDK 36)
+Started: 2026-12-12T08:11:25.483Z  State: COMPLETE
+Estimated cellular bytes: 104857600
+Verdict: FAIL - CELLULAR present but not internet-capable
+Evidence: LOCAL_PATH
+Networks:
+  CELLULAR handle=441492361229 iface=rmnet_data3 internet=false validated=true metered=false vpn=false privateDns=none
+  CELLULAR handle=445787328525 iface=rmnet_data2 internet=true validated=true metered=true vpn=false privateDns=dns.adguard.com
+  WIFI handle=458672230413 iface=wlan0 internet=true validated=true metered=true vpn=false privateDns=dns.adguard.com
+Measurements:
+  ALONE WIFI handle=458672230413 iface=wlan0 bytes=52428800 durationMs=24149 avg=17368437bps status=OK
+  ALONE CELLULAR handle=445787328525 iface=rmnet_data2 bytes=52428800 durationMs=3045 avg=137743973bps status=OK
+  CONCURRENT WIFI handle=458672230413 iface=wlan0 bytes=51566789 durationMs=30004 avg=13749310bps status=CAPPED_TIME
+  CONCURRENT CELLULAR handle=445787328525 iface=rmnet_data2 bytes=52428800 durationMs=2222 avg=188762556bps status=OK

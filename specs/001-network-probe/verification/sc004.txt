@@ -1,0 +1,12 @@
+DualNet probe run 49fda5f1-faf3-4049-8fae-dc86f6de4021
+Device: 25057PC09I Android 16 (SDK 36)
+Started: 2026-12-12T07:55:02.923Z  State: CANCELLED
+Estimated cellular bytes: 0
+Verdict: INCONCLUSIVE - cancelled by user; partial measurements retained
+Evidence: LOCAL_PATH
+Networks:
+  CELLULAR handle=441492361229 iface=rmnet_data3 internet=false validated=true metered=false vpn=false privateDns=none
+  WIFI handle=450082295821 iface=wlan2 internet=false validated=true metered=false vpn=false privateDns=none
+  CELLULAR handle=445787328525 iface=rmnet_data2 internet=true validated=true metered=true vpn=false privateDns=dns.adguard.com
+Measurements:
+  ALONE WIFI handle=-1 iface=? bytes=0 durationMs=0 avg=0bps status=ERROR error=WIFI absent or not validated within 15000ms

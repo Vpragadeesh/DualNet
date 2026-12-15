@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Downloads must support user-entered http:// links (many file hosts are
+     HTTP-only or redirect). The user explicitly pastes the URL, so cleartext
+     is permitted for app traffic (BUG-16). HTTPS remains preferred wherever
+     the server offers it; OkHttp follows redirects either way. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

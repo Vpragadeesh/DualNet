@@ -1,0 +1,15 @@
+DualNet probe run 4bf61d7a-de0f-4542-a27d-c3cb40bf49bc
+Device: 25057PC09I Android 16 (SDK 36)
+Started: 2026-12-12T08:26:04.510Z  State: COMPLETE
+Estimated cellular bytes: 52428800
+Verdict: FAIL - WIFI present but not internet-capable
+Evidence: LOCAL_PATH
+Networks:
+  CELLULAR handle=441492361229 iface=rmnet_data3 internet=false validated=true metered=false vpn=false privateDns=none
+  WIFI handle=462967197709 iface=wlan2 internet=false validated=true metered=false vpn=false privateDns=none
+  CELLULAR handle=445787328525 iface=rmnet_data2 internet=true validated=true metered=true vpn=false privateDns=dns.adguard.com
+Measurements:
+  ALONE WIFI handle=-1 iface=? bytes=0 durationMs=0 avg=0 B/s status=ERROR error=WIFI absent or not validated within 15000ms
+  ALONE CELLULAR handle=445787328525 iface=rmnet_data2 bytes=52428800 durationMs=3295 avg=127.3 MB/s status=OK
+  CONCURRENT WIFI handle=-1 iface=? bytes=0 durationMs=0 avg=0 B/s status=ERROR error=concurrent peer absent
+  CONCURRENT CELLULAR handle=-1 iface=? bytes=0 durationMs=0 avg=0 B/s status=ERROR error=concurrent peer absent

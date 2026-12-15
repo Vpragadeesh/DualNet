@@ -1,0 +1,25 @@
+{
+  "reportVersion": 1,
+  "run": {
+    "runId": "e479f070-69ae-45dc-90d9-b449971f2875",
+    "startedAt": "2026-12-12T08:07:32.742Z",
+    "finishedAt": "2026-12-12T08:07:55.232Z",
+    "deviceModel": "25057PC09I",
+    "osVersion": "16",
+    "sdkInt": 36,
+    "state": "CANCELLED",
+    "estimatedCellularBytes": 0,
+    "evidenceKind": "LOCAL_PATH",
+    "verdict": {"outcome": "INCONCLUSIVE", "reason": "cancelled by user; partial measurements retained"}
+  },
+  "networks": [
+    {"networkHandle": 441492361229, "transport": "CELLULAR", "transports": ["CELLULAR"], "internetCapable": false, "validated": true, "metered": false, "interfaceName": "rmnet_data3", "dnsServers": ["REDACTED"], "privateDns": null, "isVpn": false},
+    {"networkHandle": 450082295821, "transport": "WIFI", "transports": ["WIFI"], "internetCapable": false, "validated": true, "metered": false, "interfaceName": "wlan2", "dnsServers": [], "privateDns": null, "isVpn": false},
+    {"networkHandle": 445787328525, "transport": "CELLULAR", "transports": ["CELLULAR"], "internetCapable": true, "validated": true, "metered": true, "interfaceName": "rmnet_data2", "dnsServers": ["REDACTED", "REDACTED"], "privateDns": "dns.adguard.com", "isVpn": false},
+    {"networkHandle": 458672230413, "transport": "WIFI", "transports": ["WIFI"], "internetCapable": true, "validated": true, "metered": true, "interfaceName": "wlan0", "dnsServers": ["REDACTED", "REDACTED"], "privateDns": "dns.adguard.com", "isVpn": false}
+  ],
+  "measurements": [
+    {"mode": "ALONE", "transport": "WIFI", "networkHandle": 458672230413, "localInterface": "wlan0", "bytesTransferred": 11145409, "durationMs": 13004, "avgThroughputBps": 6856603, "status": "CANCELLED", "error": null}
+  ]
+  ,"endpoint": {"url": "https://speed.cloudflare.com/__down?bytes=52428800", "kind": "PUBLIC"}
+}

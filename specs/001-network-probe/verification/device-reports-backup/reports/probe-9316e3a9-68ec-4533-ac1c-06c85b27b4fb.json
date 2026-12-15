@@ -1,0 +1,27 @@
+{
+  "reportVersion": 1,
+  "run": {
+    "runId": "9316e3a9-68ec-4533-ac1c-06c85b27b4fb",
+    "startedAt": "2026-12-12T08:11:25.483Z",
+    "finishedAt": "2026-12-12T08:12:22.731Z",
+    "deviceModel": "25057PC09I",
+    "osVersion": "16",
+    "sdkInt": 36,
+    "state": "COMPLETE",
+    "estimatedCellularBytes": 104857600,
+    "evidenceKind": "LOCAL_PATH",
+    "verdict": {"outcome": "FAIL", "reason": "CELLULAR present but not internet-capable"}
+  },
+  "networks": [
+    {"networkHandle": 441492361229, "transport": "CELLULAR", "transports": ["CELLULAR"], "internetCapable": false, "validated": true, "metered": false, "interfaceName": "rmnet_data3", "dnsServers": ["REDACTED"], "privateDns": null, "isVpn": false},
+    {"networkHandle": 445787328525, "transport": "CELLULAR", "transports": ["CELLULAR"], "internetCapable": true, "validated": true, "metered": true, "interfaceName": "rmnet_data2", "dnsServers": ["REDACTED", "REDACTED"], "privateDns": "dns.adguard.com", "isVpn": false},
+    {"networkHandle": 458672230413, "transport": "WIFI", "transports": ["WIFI"], "internetCapable": true, "validated": true, "metered": true, "interfaceName": "wlan0", "dnsServers": ["REDACTED", "REDACTED"], "privateDns": "dns.adguard.com", "isVpn": false}
+  ],
+  "measurements": [
+    {"mode": "ALONE", "transport": "WIFI", "networkHandle": 458672230413, "localInterface": "wlan0", "bytesTransferred": 52428800, "durationMs": 24149, "avgThroughputBps": 17368437, "status": "OK", "error": null},
+    {"mode": "ALONE", "transport": "CELLULAR", "networkHandle": 445787328525, "localInterface": "rmnet_data2", "bytesTransferred": 52428800, "durationMs": 3045, "avgThroughputBps": 137743973, "status": "OK", "error": null},
+    {"mode": "CONCURRENT", "transport": "WIFI", "networkHandle": 458672230413, "localInterface": "wlan0", "bytesTransferred": 51566789, "durationMs": 30004, "avgThroughputBps": 13749310, "status": "CAPPED_TIME", "error": null},
+    {"mode": "CONCURRENT", "transport": "CELLULAR", "networkHandle": 445787328525, "localInterface": "rmnet_data2", "bytesTransferred": 52428800, "durationMs": 2222, "avgThroughputBps": 188762556, "status": "OK", "error": null}
+  ]
+  ,"endpoint": {"url": "https://speed.cloudflare.com/__down?bytes=52428800", "kind": "PUBLIC"}
+}

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plexo v2 dark palette (main.css @media dark) adapted as Android tokens. -->
+<resources>
+    <color name="bg">#1b1e20</color>
+    <color name="bg_secondary">#202325</color>
+    <color name="bg_tertiary">#26292c</color>
+    <color name="input_bg">#242729</color>
+    <color name="track_bg">#262a2d</color>
+
+    <color name="text_primary">#eae7e2</color>
+    <color name="text_secondary">#a9adb2</color>
+    <color name="text_tertiary">#9aa0a6</color>
+
+    <color name="border">#2b2f33</color>
+    <color name="border_strong">#3a3f44</color>
+
+    <color name="wifi">#4ea89a</color>
+    <color name="wifi_bg">#22312e</color>
+    <color name="wifi_border">#3a5450</color>
+    <color name="wifi_text">#7fc9bb</color>
+    <color name="wifi_on_solid">#10201d</color>
+
+    <color name="cellular">#d8a44c</color>
+    <color name="cellular_bg">#33291a</color>
+    <color name="cellular_border">#54421f</color>
+    <color name="cellular_text">#e8bb6d</color>
+    <color name="cellular_on_solid">#221806</color>
+
+    <color name="accent">#d8a44c</color>
+    <color name="accent_on">#1b1408</color>
+
+    <color name="danger_text">#eda3a3</color>
+    <color name="danger_bg">#2c1c1c</color>
+    <color name="danger_border">#4a2a2a</color>
+
+    <color name="neutral_text">#a9adb2</color>
+    <color name="neutral_bg">#26292c</color>
+</resources>

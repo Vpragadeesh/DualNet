@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Custom download glyph: arrow down into a tray (24dp grid). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M11,3 h2 v9.2 l3.2,-3.2 1.8,1.8 -6,6 -6,-6 1.8,-1.8 3.2,3.2 z"
+        android:fillColor="#FFFFFF" />
+    <path android:pathData="M4,18 h16 v2.4 H4 z" android:fillColor="#FFFFFF" />
+</vector>
