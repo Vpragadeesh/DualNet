@@ -733,25 +733,43 @@
                     android:paddingVertical="6dp">
 
                     <LinearLayout
-                        android:id="@+id/themeRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="?android:attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:contentDescription="Choose theme"
-                        android:focusable="true"
                         android:orientation="vertical"
                         android:paddingVertical="10dp">
 
                         <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="THEME" />
-                        <TextView
-                            android:id="@+id/themeValue"
+                        <Spinner
+                            android:id="@+id/themeSpinner"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Dark · tap to change"
+                            android:contentDescription="Choose theme"
+                            android:minWidth="160dp" />
+                    </LinearLayout>
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
+
+                    <LinearLayout
+                        android:id="@+id/amoledRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingVertical="10dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="AMOLED Dark"
                             android:textColor="?attr/dn_text_primary"
                             android:textSize="15sp" />
+                        <Switch
+                            android:id="@+id/amoledSwitch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="AMOLED Dark" />
                     </LinearLayout>
                     <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
 

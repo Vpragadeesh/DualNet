@@ -6,8 +6,6 @@ enum class ThemeMode(val stored: String, val label: String) {
     AMOLED("amoled", "AMOLED Dark"),
     LIGHT("light", "Light");
 
-    fun next(): ThemeMode = entries[(ordinal + 1) % entries.size]
-
     companion object {
         fun fromStored(value: String?): ThemeMode =
             entries.firstOrNull { it.stored == value } ?: DARK

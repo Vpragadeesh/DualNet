@@ -19,6 +19,9 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Switch
 import android.widget.EditText
+import android.widget.ArrayAdapter
+import android.widget.Spinner
+import android.widget.AdapterView
 import dev.dualnet.core.network.NetworkRegistry
 import dev.dualnet.core.network.NetworkSnapshotEntry
 import dev.dualnet.engine.DownloadState
@@ -78,9 +81,11 @@ class MainActivity : Activity() {
     private lateinit var saveLocationRow: LinearLayout
     private lateinit var saveLocationValue: TextView
     private lateinit var saveLocationReset: TextView
-    private lateinit var themeRow: LinearLayout
-    private lateinit var themeValue: TextView
+    private lateinit var themeSpinner: Spinner
+    private lateinit var amoledRow: LinearLayout
+    private lateinit var amoledSwitch: Switch
     private var themeMode: ThemeMode = ThemeMode.DARK
+    private var amoledPref: Boolean = false
 
     private lateinit var screens: List<View>
     private lateinit var tabRoots: List<LinearLayout>
@@ -96,9 +101,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        themeMode = ThemeMode.fromStored(
-            getSharedPreferences(DownloadFolder.PREFS, MODE_PRIVATE).getString(KEY_THEME, null),
-        )
+        val prefs = getSharedPreferences(DownloadFolder.PREFS, MODE_PRIVATE)
+        themeMode = ThemeMode.fromStored(prefs.getString(KEY_THEME, null))
+        // Migrates the old cycle value: a stored AMOLED means the toggle was on.
+        amoledPref = prefs.getBoolean(KEY_AMOLED, themeMode == ThemeMode.AMOLED)
         setTheme(styleFor(themeMode))
         setContentView(R.layout.activity_main)
 
@@ -134,8 +140,9 @@ class MainActivity : Activity() {
         saveLocationRow = findViewById(R.id.saveLocationRow)
         saveLocationValue = findViewById(R.id.saveLocationValue)
         saveLocationReset = findViewById(R.id.saveLocationReset)
-        themeRow = findViewById(R.id.themeRow)
-        themeValue = findViewById(R.id.themeValue)
+        themeSpinner = findViewById(R.id.themeSpinner)
+        amoledRow = findViewById(R.id.amoledRow)
+        amoledSwitch = findViewById(R.id.amoledSwitch)
 
         screens = listOf(
             findViewById(R.id.screenDownload),
@@ -166,7 +173,7 @@ class MainActivity : Activity() {
             root.setOnClickListener { showScreen(index) }
         }
         findViewById<Button>(R.id.refreshNetworksButton).setOnClickListener { renderNetworks() }
-        themeRow.setOnClickListener { cycleTheme() }
+        setupThemeControls()
         saveLocationRow.setOnClickListener { pickDownloadFolder() }
         saveLocationReset.setOnClickListener {
             DownloadFolder.clear(this)
@@ -271,15 +278,43 @@ class MainActivity : Activity() {
     }
 
     private fun renderTheme() {
-        themeValue.text = "${themeMode.label} · tap to change"
+        // AMOLED is a Dark variant only: no toggle row under Light.
+        amoledRow.visibility = if (themeMode == ThemeMode.LIGHT) View.GONE else View.VISIBLE
     }
 
-    private fun cycleTheme() {
-        themeMode = themeMode.next()
+    private fun saveThemePrefs() {
         getSharedPreferences(DownloadFolder.PREFS, MODE_PRIVATE).edit()
             .putString(KEY_THEME, themeMode.stored)
+            .putBoolean(KEY_AMOLED, amoledPref)
             .apply()
-        recreate()
+    }
+
+    private fun setupThemeControls() {
+        themeSpinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            listOf(ThemeMode.DARK.label, ThemeMode.LIGHT.label),
+        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        themeSpinner.setSelection(if (themeMode == ThemeMode.LIGHT) 1 else 0)
+        themeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                val desired = if (pos == 1) ThemeMode.LIGHT
+                    else if (amoledPref) ThemeMode.AMOLED else ThemeMode.DARK
+                if (desired == themeMode) return
+                themeMode = desired
+                saveThemePrefs()
+                recreate()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        amoledSwitch.isChecked = themeMode == ThemeMode.AMOLED
+        amoledSwitch.setOnCheckedChangeListener { _, on ->
+            if (on == (themeMode == ThemeMode.AMOLED)) return@setOnCheckedChangeListener
+            amoledPref = on
+            themeMode = if (on) ThemeMode.AMOLED else ThemeMode.DARK
+            saveThemePrefs()
+            recreate()
+        }
     }
 
     private fun renderSaveLocation() {
@@ -858,5 +893,6 @@ class MainActivity : Activity() {
         /** ACTION_OPEN_DOCUMENT_TREE result; plain Activity, so it is a request code, not a contract. */
         const val REQUEST_TREE = 0xD1
         const val KEY_THEME = "theme"
+        const val KEY_AMOLED = "amoled"
     }
 }
