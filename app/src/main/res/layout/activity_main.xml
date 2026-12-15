@@ -732,6 +732,44 @@
                     android:paddingHorizontal="16dp"
                     android:paddingVertical="6dp">
 
+                    <LinearLayout
+                        android:id="@+id/saveLocationRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?android:attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:contentDescription="Choose download folder"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:paddingVertical="10dp">
+
+                        <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SAVE LOCATION" />
+                        <TextView
+                            android:id="@+id/saveLocationValue"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Download/DualNet · tap to change"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:id="@+id/saveLocationReset"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="?android:attr/selectableItemBackground"
+                            android:contentDescription="Use the default download folder"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:paddingVertical="2dp"
+                            android:text="Use default (Download/DualNet)"
+                            android:textColor="@color/accent"
+                            android:textSize="13sp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border" />
+
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingVertical="10dp">
                         <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CELLULAR CONSENT" />
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Explicit tap to start each run" android:textColor="@color/text_primary" android:textSize="15sp" />

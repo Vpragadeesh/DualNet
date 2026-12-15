@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
@@ -29,6 +30,7 @@ import dev.dualnet.engine.DownloadEngine
 import dev.dualnet.engine.TorrentEngine
 import dev.dualnet.core.format.SpeedFormat
 import dev.dualnet.core.network.Transport
+import dev.dualnet.core.storage.DownloadFolder
 import dev.dualnet.ui.CombineDiagramView
 import java.io.File
 import java.util.Locale
@@ -72,6 +74,9 @@ class MainActivity : Activity() {
     private lateinit var cellProgress: ProgressBar
     private lateinit var networksList: LinearLayout
     private lateinit var networksSummary: TextView
+    private lateinit var saveLocationRow: LinearLayout
+    private lateinit var saveLocationValue: TextView
+    private lateinit var saveLocationReset: TextView
 
     private lateinit var screens: List<View>
     private lateinit var tabRoots: List<LinearLayout>
@@ -118,6 +123,9 @@ class MainActivity : Activity() {
         cellProgress = findViewById(R.id.cellProgress)
         networksList = findViewById(R.id.networksList)
         networksSummary = findViewById(R.id.networksSummary)
+        saveLocationRow = findViewById(R.id.saveLocationRow)
+        saveLocationValue = findViewById(R.id.saveLocationValue)
+        saveLocationReset = findViewById(R.id.saveLocationReset)
 
         screens = listOf(
             findViewById(R.id.screenDownload),
@@ -148,6 +156,13 @@ class MainActivity : Activity() {
             root.setOnClickListener { showScreen(index) }
         }
         findViewById<Button>(R.id.refreshNetworksButton).setOnClickListener { renderNetworks() }
+        saveLocationRow.setOnClickListener { pickDownloadFolder() }
+        saveLocationReset.setOnClickListener {
+            DownloadFolder.clear(this)
+            renderSaveLocation()
+            appendLog("save location reset to Download/DualNet")
+        }
+        renderSaveLocation()
 
         cancelButton.alpha = 0.45f
         shareButton.alpha = 0.45f
@@ -206,6 +221,63 @@ class MainActivity : Activity() {
         if (index == 1) renderNetworks()
     }
 
+    // ---------- save location (SAF) ----------
+
+    private fun pickDownloadFolder() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+            )
+        }
+        runCatching { startActivityForResult(intent, REQUEST_TREE) }
+            .onFailure { appendLog("no file picker available on this device") }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_TREE) return
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) return
+        if (DownloadFolder.set(this, uri)) {
+            renderSaveLocation()
+            appendLog("save location: ${DownloadFolder.current(this)?.label ?: "chosen folder"}")
+        } else {
+            toast("That folder can't be written to — keeping the current location")
+        }
+    }
+
+    private fun renderSaveLocation() {
+        val current = DownloadFolder.current(this)
+        if (current == null) {
+            saveLocationValue.text = "Download/DualNet · tap to change"
+            saveLocationReset.visibility = View.GONE
+        } else {
+            saveLocationValue.text = "${current.label} · tap to change"
+            saveLocationReset.visibility = View.VISIBLE
+        }
+    }
+
+    /**
+     * The folder to request for this run. Clears a folder whose grant is gone so
+     * the download keeps working instead of failing at publish time.
+     */
+    private fun activeTreeUri(): Uri? {
+        val current = DownloadFolder.current(this) ?: return null
+        if (DownloadFolder.isGranted(this, current.treeUri)) return current.treeUri
+        DownloadFolder.clear(this)
+        renderSaveLocation()
+        toast("Saved folder unavailable — using Download/DualNet")
+        return null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun toast(message: String) {
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+    }
+
     // ---------- download control (real downloader: 003 engine) ----------
 
     private fun startOrResumeDownload() {
@@ -216,15 +288,18 @@ class MainActivity : Activity() {
             return
         }
         val dest = File(downloadDir(), fileNameFromUrl(url))
+        val treeUri = activeTreeUri()
         val base = pausedRequest
         val request = if (base != null) {
             base.copy(
                 url = url, destFile = dest, allowCellular = cellularSwitch.isChecked,
+                destTreeUri = treeUri,
                 onProgress = { prog -> mainHandler.post { renderDownloadProgress(prog) } },
             )
         } else {
             DownloadRequest(
                 url = url, destFile = dest, allowCellular = cellularSwitch.isChecked,
+                destTreeUri = treeUri,
                 onProgress = { prog -> mainHandler.post { renderDownloadProgress(prog) } },
             )
         }
@@ -251,6 +326,7 @@ class MainActivity : Activity() {
         }
         DownloadService.start(
             applicationContext, request.url, request.destFile.absolutePath, request.allowCellular,
+            destTreeUri = request.destTreeUri?.toString(),
         )
     }
 
@@ -415,7 +491,8 @@ class MainActivity : Activity() {
             DownloadState.COMPLETE -> {
                 verdictBanner.setBackgroundResource(R.drawable.bg_verdict_pass)
                 verdictText.setTextColor(colorRes(R.color.wifi_text))
-                verdictText.text = "Complete — saved to Downloads/${fileNameText.text}"
+                val location = DownloadFolder.current(this)?.label ?: "Downloads"
+                verdictText.text = "Complete — saved to $location/${fileNameText.text}"
             }
             DownloadState.FAILED -> {
                 verdictBanner.setBackgroundResource(R.drawable.bg_verdict_fail)
@@ -702,7 +779,8 @@ class MainActivity : Activity() {
             val text = buildString {
                 append("Downloaded ${result.file.name} (${fmtMB(result.totalBytes)})\n")
                 if (req != null) append("From ${req.url}\n")
-                append("Saved to the DualNet Downloads folder on this device.")
+                val where = DownloadFolder.current(this@MainActivity)?.label
+                append(if (where != null) "Saved to $where on this device." else "Saved to the DualNet Downloads folder on this device.")
             }
             Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -731,4 +809,9 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun drawableRes(id: Int) = resources.getDrawable(id, theme)
+
+    private companion object {
+        /** ACTION_OPEN_DOCUMENT_TREE result; plain Activity, so it is a request code, not a contract. */
+        const val REQUEST_TREE = 0xD1
+    }
 }
