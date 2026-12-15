@@ -1,5 +1,10 @@
 package dev.dualnet.engine
 
+import android.app.usage.NetworkStats
+import android.app.usage.NetworkStatsManager
+import android.content.Context
+import android.net.ConnectivityManager
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import com.frostwire.jlibtorrent.SessionManager
@@ -9,7 +14,12 @@ import com.frostwire.jlibtorrent.TorrentHandle
 import com.frostwire.jlibtorrent.TorrentStatus
 import com.frostwire.jlibtorrent.swig.settings_pack
 import com.frostwire.jlibtorrent.swig.torrent_flags_t
+import dev.dualnet.core.network.HeldNetwork
+import dev.dualnet.core.network.NetworkRegistry
+import dev.dualnet.core.network.Transport
+import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.net.Inet4Address
 import java.util.concurrent.atomic.AtomicReference
 
 private enum class TorrentStopMode { NONE, PAUSE, CANCEL }
@@ -17,16 +27,23 @@ private enum class TorrentStopMode { NONE, PAUSE, CANCEL }
 /**
  * BitTorrent backend (magnet links) on libtorrent 2.x via jlibtorrent.
  *
- * BitTorrent is already parallel across peers, so the Wi-Fi/cellular bonding of
- * [DownloadEngine] does not apply here: libtorrent owns its sockets and one
- * swarm saturates the active path. Files land in the app's Downloads folder
- * exactly as the torrent lays them out (a torrent may hold many files), so the
- * single-file MediaStore publish of the HTTP path is not used.
+ * Bonding mirrors desktop Plexo: peer connections are spread across the
+ * selected networks instead of only the default route. Android apps cannot
+ * pin native sockets per-network the way desktop SO_BINDTODEVICE does, so
+ * libtorrent outgoing sockets are bound to each held network's local IPs
+ * (`outgoing_interfaces`) and both radios are held open for the download.
+ * The Wi-Fi/cellular split shown in the UI is estimated from per-UID
+ * netstats deltas (libtorrent reports no per-interface bytes); totals stay
+ * exact. Files land in the app's Downloads folder exactly as the torrent
+ * lays them out (a torrent may hold many files), so the single-file
+ * MediaStore publish of the HTTP path is not used.
  *
  * Pause keeps data on disk; resuming re-adds the same magnet and libtorrent
  * re-checks the existing pieces, continuing only what is missing.
  */
-class TorrentEngine : DownloadBackend {
+class TorrentEngine(context: Context) : DownloadBackend {
+
+    private val appContext = context.applicationContext
 
     private val stopMode = AtomicReference(TorrentStopMode.NONE)
     private val session = SessionManager()
@@ -72,9 +89,28 @@ class TorrentEngine : DownloadBackend {
             ?: return fail(request, "magnet link has no btih info hash")
 
         val startedAt = SystemClock.elapsedRealtime()
+        val startWallMs = System.currentTimeMillis()
         emit(request, DownloadState.PROBING, -1L, 0L, 0L, startedAt)
 
+        val registry = NetworkRegistry(appContext)
+        val held = mutableListOf<HeldNetwork>()
         return try {
+            // Bond like desktop Plexo: hold each selected network and bind
+            // libtorrent's outgoing sockets to its local IPs, so peers spread
+            // across radios instead of only the OS default route.
+            val outgoingIps = mutableListOf<String>()
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val transports = mutableListOf(Transport.WIFI)
+            if (request.allowCellular) transports += Transport.CELLULAR
+            for (transport in transports) {
+                val h = runBlocking { registry.awaitConnected(transport, 5_000) } ?: continue
+                held += h
+                cm.getLinkProperties(h.network)?.linkAddresses?.forEach { addr ->
+                    val a = addr.address
+                    if (a is Inet4Address) a.hostAddress?.let(outgoingIps::add)
+                }
+            }
+            Log.i(TAG, "bonding held=${held.size} outgoingIps=${outgoingIps.size} allowCellular=${request.allowCellular}")
             // Give libtorrent a listen socket; some Android builds come up without
             // one, and a session with no socket finds no peers at all.
             runCatching { session.listenInterfaces("0.0.0.0:6881,[::]:6881") }
@@ -83,12 +119,17 @@ class TorrentEngine : DownloadBackend {
             // a magnet that ships only udp:// trackers never finds peers and its
             // metadata never arrives (download stays on PROBING forever).
             val discovery = runCatching {
-                session.applySettings(
-                    SettingsPack()
-                        .setBoolean(settings_pack.bool_types.enable_dht.swigValue(), true)
-                        .setBoolean(settings_pack.bool_types.enable_lsd.swigValue(), true)
-                        .setBoolean(settings_pack.bool_types.enable_upnp.swigValue(), true),
-                )
+                val pack = SettingsPack()
+                    .setBoolean(settings_pack.bool_types.enable_dht.swigValue(), true)
+                    .setBoolean(settings_pack.bool_types.enable_lsd.swigValue(), true)
+                    .setBoolean(settings_pack.bool_types.enable_upnp.swigValue(), true)
+                if (outgoingIps.isNotEmpty()) {
+                    pack.setString(
+                        settings_pack.string_types.outgoing_interfaces.swigValue(),
+                        outgoingIps.joinToString(","),
+                    )
+                }
+                session.applySettings(pack)
                 if (!session.isDhtRunning()) session.startDht()
             }
             session.download(magnetWithHttpTrackers(request.url), saveRoot, torrent_flags_t())
@@ -97,7 +138,7 @@ class TorrentEngine : DownloadBackend {
                 "magnet added infohash=$infoHashHex saveRoot=$saveRoot " +
                     "dht=${session.isDhtRunning()} err=${discovery.exceptionOrNull()?.message}",
             )
-            pollSwarm(request, saveRoot, Sha1Hash(infoHashHex), startedAt)
+            pollSwarm(request, saveRoot, Sha1Hash(infoHashHex), startedAt, startWallMs)
         } catch (e: Exception) {
             val reason = e.message ?: e.javaClass.simpleName
             Log.e(TAG, "torrent failed: $reason", e)
@@ -105,6 +146,8 @@ class TorrentEngine : DownloadBackend {
             DownloadResult(DownloadState.FAILED, request.destFile, 0L, 0L, reason)
         } finally {
             runCatching { session.stop() }
+            held.forEach { runCatching { it.close() } }
+            runCatching { registry.close() }
         }
     }
 
@@ -114,6 +157,7 @@ class TorrentEngine : DownloadBackend {
         saveRoot: File,
         hash: Sha1Hash,
         startedAt: Long,
+        startWallMs: Long,
     ): DownloadResult {
         var total = -1L
         var done = 0L
@@ -122,6 +166,14 @@ class TorrentEngine : DownloadBackend {
         var lastAt = startedAt
         var lastLoggedAt = startedAt
         var content: File = request.destFile
+        // Per-radio attribution estimate from per-UID netstats (see class doc).
+        var wifiTotal = 0L
+        var cellTotal = 0L
+        var wifiSpeed = 0L
+        var cellSpeed = 0L
+        var lastWifiTotal = 0L
+        var lastCellTotal = 0L
+        var lastSampleAt = startedAt
 
         while (true) {
             when (stopMode.get()) {
@@ -160,6 +212,23 @@ class TorrentEngine : DownloadBackend {
                 speed = (speed * 65L + instant * 35L) / 100L // same EMA as the HTTP engine
                 lastBytes = done
                 lastAt = now
+                if (now - lastSampleAt >= 2_000L) {
+                    val dt = (now - lastSampleAt).coerceAtLeast(1L)
+                    val endWall = System.currentTimeMillis()
+                    val newWifi = queryUidRx(ConnectivityManager.TYPE_WIFI, startWallMs, endWall)
+                    val newCell = if (request.allowCellular) {
+                        queryUidRx(ConnectivityManager.TYPE_MOBILE, startWallMs, endWall)
+                    } else {
+                        0L
+                    }
+                    wifiSpeed = (wifiSpeed * 65L + ((newWifi - lastWifiTotal).coerceAtLeast(0L) * 1000L / dt) * 35L) / 100L
+                    cellSpeed = (cellSpeed * 65L + ((newCell - lastCellTotal).coerceAtLeast(0L) * 1000L / dt) * 35L) / 100L
+                    wifiTotal = newWifi
+                    cellTotal = newCell
+                    lastWifiTotal = newWifi
+                    lastCellTotal = newCell
+                    lastSampleAt = now
+                }
                 status.name()?.takeIf { it.isNotBlank() }?.let { name ->
                     content = File(saveRoot, name)
                     contentPath = content
@@ -167,12 +236,12 @@ class TorrentEngine : DownloadBackend {
 
                 if (status.isFinished() || status.state() == TorrentStatus.State.SEEDING) {
                     runCatching { handle?.pause() } // stop seeding: DualNet only downloads
-                    emit(request, DownloadState.COMPLETE, total, done, speed, startedAt)
+                    emit(request, DownloadState.COMPLETE, total, done, speed, startedAt, wifiBytes = wifiTotal, cellBytes = cellTotal, wifiSpeed = wifiSpeed, cellSpeed = cellSpeed)
                     Log.i(TAG, "finished $done/$total into $content")
                     return DownloadResult(DownloadState.COMPLETE, content, total, done)
                 }
                 val state = if (status.hasMetadata()) DownloadState.DOWNLOADING else DownloadState.PROBING
-                emit(request, state, total, done, speed, startedAt)
+                emit(request, state, total, done, speed, startedAt, wifiBytes = wifiTotal, cellBytes = cellTotal, wifiSpeed = wifiSpeed, cellSpeed = cellSpeed)
                 if (now - lastLoggedAt >= 10_000L) {
                     lastLoggedAt = now
                     Log.i(
@@ -189,6 +258,19 @@ class TorrentEngine : DownloadBackend {
         }
     }
 
+    /** Own-UID received bytes for one transport since [startWallMs]; 0 when netstats refuses. */
+    private fun queryUidRx(networkType: Int, startWallMs: Long, endWallMs: Long): Long = runCatching {
+        val nsm = appContext.getSystemService(NetworkStatsManager::class.java) ?: return 0L
+        val stats = nsm.queryDetailsForUid(networkType, null, startWallMs, endWallMs, Process.myUid())
+            ?: return 0L
+        stats.use {
+            val bucket = NetworkStats.Bucket()
+            var total = 0L
+            while (it.getNextBucket(bucket)) total += bucket.rxBytes
+            total
+        }
+    }.getOrDefault(0L)
+
     private fun emit(
         request: DownloadRequest,
         state: DownloadState,
@@ -197,17 +279,30 @@ class TorrentEngine : DownloadBackend {
         speed: Long,
         startedAt: Long,
         error: String? = null,
+        wifiBytes: Long = 0L,
+        cellBytes: Long = 0L,
+        wifiSpeed: Long = 0L,
+        cellSpeed: Long = 0L,
     ) {
         val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+        val hasSplit = wifiBytes > 0L || cellBytes > 0L
         runCatching {
             request.onProgress(
                 DownloadProgress(
                     state = state,
                     totalBytes = total,
                     downloadedBytes = done,
-                    // Swarm traffic is not attributable to a radio: no per-transport split.
-                    bytesByTransport = emptyMap(),
-                    speedBpsByTransport = emptyMap(),
+                    // Per-radio split estimated from per-UID netstats (see class doc).
+                    bytesByTransport = if (hasSplit) {
+                        mapOf(Transport.WIFI to wifiBytes, Transport.CELLULAR to cellBytes)
+                    } else {
+                        emptyMap()
+                    },
+                    speedBpsByTransport = if (hasSplit) {
+                        mapOf(Transport.WIFI to wifiSpeed, Transport.CELLULAR to cellSpeed)
+                    } else {
+                        emptyMap()
+                    },
                     combinedSpeedBps = speed,
                     completedBlocks = 0,
                     totalBlocks = 0,

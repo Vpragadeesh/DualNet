@@ -142,7 +142,7 @@ class DownloadService : Service() {
                     // is a direct HTTP(S) download over the bonded networks.
                     val isTorrent = url.startsWith("magnet:", ignoreCase = true)
                     val registry = if (isTorrent) null else NetworkRegistry(applicationContext)
-                    val torrentEngine = if (isTorrent) TorrentEngine() else null
+                    val torrentEngine = if (isTorrent) TorrentEngine(applicationContext) else null
                     val httpEngine = if (isTorrent) {
                         null
                     } else {
