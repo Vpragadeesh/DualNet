@@ -163,7 +163,7 @@ class DownloadService : Service() {
                         )
                         val result = torrentEngine?.download(request) ?: httpEngine!!.download(request)
                         lastResult = if (torrentEngine != null && destTreeUri != null) {
-                            publishTorrent(result, torrentEngine)
+                            publishTorrent(result, torrentEngine, destTreeUri)
                         } else {
                             result
                         }
@@ -194,7 +194,11 @@ class DownloadService : Service() {
      * re-adding the magnet re-checks and continues — and the download reports
      * FAILED rather than silently landing somewhere the user did not pick.
      */
-    private fun publishTorrent(result: DownloadResult, torrent: TorrentEngine): DownloadResult {
+    private fun publishTorrent(
+        result: DownloadResult,
+        torrent: TorrentEngine,
+        treeUri: Uri,
+    ): DownloadResult {
         if (result.state != DownloadState.COMPLETE) return result
         val produced = torrent.producedContent() ?: result.file
         if (!produced.exists()) {
@@ -203,7 +207,7 @@ class DownloadService : Service() {
                 error = "couldn't save to the chosen folder: the torrent wrote nothing to copy",
             )
         }
-        return when (val outcome = DownloadFolder.publish(applicationContext, produced, produced.name)) {
+        return when (val outcome = DownloadFolder.publish(applicationContext, treeUri, produced, produced.name)) {
             is DownloadFolder.Outcome.Published -> {
                 // Delete only the payload; saveRoot is libtorrent's own root and
                 // removing it would take unrelated downloads with it.

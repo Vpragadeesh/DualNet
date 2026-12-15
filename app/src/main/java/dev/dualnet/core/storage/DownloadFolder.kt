@@ -96,24 +96,39 @@ object DownloadFolder {
      * published as one subfolder holding the whole tree, and everything created
      * during a failed attempt is removed so a retry starts clean.
      */
-    fun publish(context: Context, source: File, desiredName: String): Outcome {
-        val dest = current(context) ?: return Outcome.Failed("no folder chosen")
-        if (!isGranted(context, dest.treeUri)) return Outcome.Failed("folder access was revoked")
-        val rootId = treeDocumentId(dest.treeUri)
+    fun publish(context: Context, source: File, desiredName: String): Outcome =
+        publish(context, treeUri = null, source = source, desiredName = desiredName)
+
+    /**
+     * Publish into [treeUri] specifically, or the stored folder when null.
+     *
+     * A running download passes the tree it started with: reading the stored
+     * value here would send a finished transfer to a folder the user picked
+     * after the download began.
+     */
+    fun publish(
+        context: Context,
+        treeUri: Uri?,
+        source: File,
+        desiredName: String,
+    ): Outcome {
+        val destTreeUri = treeUri ?: current(context)?.treeUri ?: return Outcome.Failed("no folder chosen")
+        if (!isGranted(context, destTreeUri)) return Outcome.Failed("folder access was revoked")
+        val rootId = treeDocumentId(destTreeUri)
             ?: return Outcome.Failed("the chosen folder is not reachable")
         val resolver = context.contentResolver
         val name = sanitizeName(desiredName)
         val isDirectoryPayload = source.isDirectory
-        val rootUri = DocumentsContract.buildDocumentUriUsingTree(dest.treeUri, rootId)
+        val rootUri = DocumentsContract.buildDocumentUriUsingTree(destTreeUri, rootId)
 
-        val existing = runCatching { findChild(resolver, dest.treeUri, rootId, name) }.getOrNull()
+        val existing = runCatching { findChild(resolver, destTreeUri, rootId, name) }.getOrNull()
         if (existing != null && existing.isDirectory != isDirectoryPayload) {
             val what = if (existing.isDirectory) "folder" else "file"
             return Outcome.Failed("a $what named $name is already in that folder")
         }
 
         return if (isDirectoryPayload) {
-            publishTree(resolver, dest.treeUri, rootUri, rootId, existing, source, name)
+            publishTree(resolver, destTreeUri, rootUri, rootId, existing, source, name)
         } else {
             publishFile(resolver, rootUri, existing, source, name)
         }

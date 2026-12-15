@@ -793,7 +793,8 @@ class DownloadEngine(
     private fun publish(request: DownloadRequest, staging: File): android.net.Uri? {
         val treeUri = request.destTreeUri
         if (treeUri != null) {
-            when (val outcome = DownloadFolder.publish(context, staging, request.destFile.name)) {
+            // Pass the tree this run started with, not whatever Settings holds now.
+            when (val outcome = DownloadFolder.publish(context, treeUri, staging, request.destFile.name)) {
                 is DownloadFolder.Outcome.Published -> {
                     staging.delete()
                     return outcome.uri
