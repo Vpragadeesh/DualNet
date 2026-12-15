@@ -2,6 +2,7 @@ package dev.dualnet.core.storage
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -102,6 +103,34 @@ class PublishPlanTest {
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `siblingName keeps the extension so providers infer the right type`() {
+        assertEquals("report.dualnet-part.pdf", siblingName("report.pdf", "dualnet-part"))
+        assertEquals("archive.tar.dualnet-part.gz", siblingName("archive.tar.gz", "dualnet-part"))
+    }
+
+    @Test
+    fun `siblingName handles extensionless names`() {
+        assertEquals("Makefile.dualnet-part", siblingName("Makefile", "dualnet-part"))
+    }
+
+    @Test
+    fun `siblingName stays distinct from the target and from each other`() {
+        // The temp and the backup must not collide with the real name or with
+        // each other, or the swap would overwrite the very file it protects.
+        val target = "report.pdf"
+        val temp = siblingName(target, "dualnet-part")
+        val backup = siblingName(target, "dualnet-old")
+        assertNotEquals(target, temp)
+        assertNotEquals(target, backup)
+        assertNotEquals(temp, backup)
+    }
+
+    @Test
+    fun `siblingName sanitises a hostile base name`() {
+        assertEquals("a_b.dualnet-part.mkv", siblingName("a:b.mkv", "dualnet-part"))
     }
 
     @Test

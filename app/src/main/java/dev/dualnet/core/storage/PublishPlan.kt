@@ -90,6 +90,24 @@ fun relativePaths(source: File): List<Pair<String, Boolean>> =
     walkEntries(source).map { it.targetPath to it.isDirectory }
 
 /**
+ * A sibling document name derived from [name], e.g. `report.dualnet-part.pdf`.
+ *
+ * Only the last extension is kept at the end so a provider still infers the
+ * type; a name with no extension (`Makefile`) or a leading dot (`.hidden`) just
+ * gains the suffix. The result is sanitised, so a hostile torrent name cannot
+ * smuggle a separator into the temp/backup document.
+ */
+fun siblingName(name: String, suffix: String): String {
+    val clean = sanitizeName(name)
+    val dot = clean.lastIndexOf('.')
+    return if (dot > 0 && dot < clean.length - 1) {
+        "${clean.substring(0, dot)}.$suffix${clean.substring(dot)}"
+    } else {
+        "$clean.$suffix"
+    }
+}
+
+/**
  * Target paths produced by more than one entry, sorted.
  *
  * Sanitising is not injective: `a:b.txt` and `a?b.txt` both become `a_b.txt`,

@@ -27,6 +27,10 @@ object DownloadFolder {
     private const val KEY_LABEL = "dest_label"
     private const val BUFFER_BYTES = 8 * 1024
 
+    /** Sibling names used to stage a replacement without truncating the original. */
+    private const val TEMP_SUFFIX = "dualnet-part"
+    private const val BACKUP_SUFFIX = "dualnet-old"
+
     data class Destination(val treeUri: Uri, val label: String)
 
     sealed interface Outcome {
@@ -130,28 +134,114 @@ object DownloadFolder {
         return if (isDirectoryPayload) {
             publishTree(resolver, destTreeUri, rootUri, rootId, existing, source, name)
         } else {
-            publishFile(resolver, rootUri, existing, source, name)
+            publishFile(resolver, destTreeUri, rootUri, rootId, existing, source, name)
         }
     }
 
     private fun publishFile(
         resolver: ContentResolver,
+        treeUri: Uri,
         rootUri: Uri,
+        rootId: String,
         existing: Child?,
         source: File,
         name: String,
     ): Outcome {
-        val target = existing?.uri ?: runCatching {
-            DocumentsContract.createDocument(resolver, rootUri, mimeFor(name), name)
-        }.getOrNull() ?: return Outcome.Failed("couldn't create $name in the chosen folder")
+        val created = mutableListOf<Uri>()
         return try {
-            writeInto(resolver, target, source)
-            Outcome.Published(target)
+            Outcome.Published(
+                putDocument(
+                    resolver, treeUri, rootUri, rootId, name, mimeFor(name), source, existing, created,
+                ),
+            )
         } catch (e: Exception) {
-            // Only a document this call created is ours to remove.
-            if (existing == null) runCatching { DocumentsContract.deleteDocument(resolver, target) }
+            // A replaced document was either swapped or restored inside
+            // putDocument; only freshly created ones are ours to remove.
+            for (uri in created.asReversed()) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
             Outcome.Failed(reasonFor(e))
         }
+    }
+
+    /**
+     * Put [source] into [parentUri] as [name] and return the live document URI.
+     *
+     * A provider truncates on open, so writing straight into an existing
+     * document destroys the user's file before the new bytes are known to be
+     * good — a copy that dies at byte zero would leave them with nothing.
+     * The payload is therefore staged into a temp sibling and only swapped in
+     * once it is completely written: the original is renamed aside, the temp is
+     * promoted, and the aside copy is dropped. If the swap fails the original is
+     * put back, so a failed publish never costs the user the file they had.
+     *
+     * Documents created here are appended to [created] for the caller's rollback.
+     */
+    private fun putDocument(
+        resolver: ContentResolver,
+        treeUri: Uri,
+        parentUri: Uri,
+        parentId: String,
+        name: String,
+        mimeType: String,
+        source: File,
+        existing: Child?,
+        created: MutableList<Uri>,
+    ): Uri {
+        if (existing == null) {
+            val doc = runCatching {
+                DocumentsContract.createDocument(resolver, parentUri, mimeType, name)
+            }.getOrNull() ?: throw IOException("couldn't create $name in the chosen folder")
+            created += doc
+            writeInto(resolver, doc, source)
+            return doc
+        }
+
+        // Clear a temp left behind by a crashed attempt; the name is ours.
+        val tempName = siblingName(name, TEMP_SUFFIX)
+        runCatching {
+            findChild(resolver, treeUri, parentId, tempName)?.let {
+                DocumentsContract.deleteDocument(resolver, it.uri)
+            }
+        }
+        val temp = runCatching {
+            DocumentsContract.createDocument(resolver, parentUri, mimeType, tempName)
+        }.getOrNull() ?: throw IOException("couldn't stage $name")
+        try {
+            writeInto(resolver, temp, source)
+        } catch (e: Exception) {
+            runCatching { DocumentsContract.deleteDocument(resolver, temp) }
+            throw e
+        }
+
+        // Bytes are whole; only now is it safe to touch the existing document.
+        val backupName = siblingName(name, BACKUP_SUFFIX)
+        runCatching {
+            findChild(resolver, treeUri, parentId, backupName)?.let {
+                DocumentsContract.deleteDocument(resolver, it.uri)
+            }
+        }
+        val aside = runCatching {
+            DocumentsContract.renameDocument(resolver, existing.uri, backupName)
+        }.getOrNull()
+        if (aside == null) {
+            // This provider cannot rename. The staged bytes are already whole, so
+            // fall back to writing them over the original rather than failing a
+            // re-download the user can see is correct on disk.
+            runCatching { DocumentsContract.deleteDocument(resolver, temp) }
+            writeInto(resolver, existing.uri, source)
+            return existing.uri
+        }
+
+        val promoted = runCatching {
+            DocumentsContract.renameDocument(resolver, temp, name)
+        }.getOrNull()
+        if (promoted == null) {
+            // Leaving neither copy would lose the file outright: restore first.
+            runCatching { DocumentsContract.renameDocument(resolver, aside, name) }
+            runCatching { DocumentsContract.deleteDocument(resolver, temp) }
+            throw IOException("couldn't put $name in place; the previous copy was restored")
+        }
+        runCatching { DocumentsContract.deleteDocument(resolver, aside) }
+        return promoted
     }
 
     private fun publishTree(
@@ -212,14 +302,14 @@ object DownloadFolder {
                     if (child == null) created += childUri
                     dirIds[entry.targetPath] = DocumentsContract.getDocumentId(childUri)
                 } else {
-                    // Read the raw on-disk name, write the sanitised one.
+                    // Read the raw on-disk name, write the sanitised one. A
+                    // same-named child already in the folder is replaced via temp
+                    // + rename, so a failed copy cannot truncate the user's copy.
                     val sourceFile = File(source, entry.sourcePath.replace('/', File.separatorChar))
-                    val childUri = child?.uri ?: runCatching {
-                        DocumentsContract.createDocument(resolver, parentUri, mimeFor(leaf), leaf)
-                    }.getOrNull() ?: rollback("couldn't create $leaf")
-                    if (child == null) created += childUri
                     try {
-                        writeInto(resolver, childUri, sourceFile)
+                        putDocument(
+                            resolver, treeUri, parentUri, parentId, leaf, mimeFor(leaf), sourceFile, child, created,
+                        )
                     } catch (e: Exception) {
                         rollback("the folder refused $leaf: ${reasonFor(e)}")
                     }

@@ -255,21 +255,30 @@ class MainActivity : Activity() {
             saveLocationValue.text = "Download/DualNet · tap to change"
             saveLocationReset.visibility = View.GONE
         } else {
-            saveLocationValue.text = "${current.label} · tap to change"
+            // The choice outlives a lost grant, so say which one is in force
+            // instead of showing a folder the next download will not use.
+            val usable = DownloadFolder.isGranted(this, current.treeUri)
+            saveLocationValue.text = if (usable) {
+                "${current.label} · tap to change"
+            } else {
+                "${current.label} (no access — using Download/DualNet)"
+            }
             saveLocationReset.visibility = View.VISIBLE
         }
     }
 
     /**
-     * The folder to request for this run. Clears a folder whose grant is gone so
-     * the download keeps working instead of failing at publish time.
+     * The folder to request for this run, or null for `Download/DualNet/`.
+     *
+     * A missing grant falls back for this run only. The saved choice is kept:
+     * providers can withdraw a grant and hand it back (reinstall, reboot, a
+     * storage remount), and silently forgetting the folder would make the user
+     * re-pick it every time instead of once.
      */
     private fun activeTreeUri(): Uri? {
         val current = DownloadFolder.current(this) ?: return null
         if (DownloadFolder.isGranted(this, current.treeUri)) return current.treeUri
-        DownloadFolder.clear(this)
-        renderSaveLocation()
-        toast("Saved folder unavailable — using Download/DualNet")
+        toast("Saved folder is unavailable right now — saving to Download/DualNet. Tap SAVE LOCATION to re-pick.")
         return null
     }
 
