@@ -26,3 +26,4 @@ Thumbs.db
 *.log
 .env*
 libs/m2/
+.opencode/ralph-loop.local.md
