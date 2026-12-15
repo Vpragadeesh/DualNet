@@ -54,12 +54,14 @@ fun relativePaths(source: File): List<Pair<String, Boolean>> {
     val out = mutableListOf<Pair<String, Boolean>>()
     fun walk(dir: File, prefix: String) {
         val children = dir.listFiles()?.sortedBy { it.name } ?: return
+        // Every segment is sanitised: a torrent's own file/folder names are not
+        // under our control and a single ':' would fail document creation.
         // Files first, then directories (with their contents) — see KDoc.
         for (child in children.filter { !it.isDirectory }) {
-            out += "$prefix${child.name}" to false
+            out += "$prefix${sanitizeName(child.name)}" to false
         }
         for (child in children.filter { it.isDirectory }) {
-            val rel = "$prefix${child.name}"
+            val rel = "$prefix${sanitizeName(child.name)}"
             out += rel to true
             walk(child, "$rel/")
         }

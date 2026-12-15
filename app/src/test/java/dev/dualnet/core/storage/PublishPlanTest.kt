@@ -68,6 +68,24 @@ class PublishPlanTest {
     }
 
     @Test
+    fun `relativePaths sanitises unsafe name segments`() {
+        // Torrent metadata is attacker-controlled: a ':' or '?' in a file or
+        // folder name must not abort the folder/document creation.
+        val root = Files.createTempDirectory("publish-plan-test").toFile()
+        try {
+            File(root, "a:b.mkv").writeText("x")
+            val bad = File(root, "S?ubs").apply { mkdirs() }
+            File(bad, "e*n.srt").writeText("y")
+            assertEquals(
+                listOf("a_b.mkv" to false, "S_ubs" to true, "S_ubs/e_n.srt" to false),
+                relativePaths(root),
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `relativePaths yields a single entry for a file payload`() {
         val dir = Files.createTempDirectory("publish-plan-test").toFile()
         try {
