@@ -32,12 +32,17 @@ class CombineDiagramView @JvmOverloads constructor(
         TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics,
     )
 
-    private val teal = context.getColor(R.color.wifi)
-    private val tealText = context.getColor(R.color.wifi_text)
-    private val amber = context.getColor(R.color.cellular)
-    private val amberText = context.getColor(R.color.cellular_text)
-    private val tertiary = context.getColor(R.color.text_tertiary)
-    private val primaryText = context.getColor(R.color.text_primary)
+    private fun colorAttr(attr: Int): Int {
+        val a = context.theme.obtainStyledAttributes(intArrayOf(attr))
+        try { return a.getColor(0, 0) } finally { a.recycle() }
+    }
+
+    private val teal = colorAttr(R.attr.dn_wifi)
+    private val tealText = colorAttr(R.attr.dn_wifi_text)
+    private val amber = colorAttr(R.attr.dn_cellular)
+    private val amberText = colorAttr(R.attr.dn_cellular_text)
+    private val tertiary = colorAttr(R.attr.dn_text_tertiary)
+    private val primaryText = colorAttr(R.attr.dn_text_primary)
 
     private val dash = DashPathEffect(floatArrayOf(dp(7f), dp(6f)), 0f)
 

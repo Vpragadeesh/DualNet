@@ -211,8 +211,8 @@ class MainActivity : Activity() {
 
     private fun showScreen(index: Int) {
         screens.forEachIndexed { i, screen -> screen.visibility = if (i == index) View.VISIBLE else View.GONE }
-        val accent = colorRes(R.color.accent)
-        val tertiary = colorRes(R.color.text_tertiary)
+        val accent = colorAttr(R.attr.dn_accent)
+        val tertiary = colorAttr(R.attr.dn_text_tertiary)
         tabIndicators.forEachIndexed { i, indicator ->
             indicator.visibility = if (i == index) View.VISIBLE else View.INVISIBLE
         }
@@ -355,7 +355,7 @@ class MainActivity : Activity() {
         cancelButton.alpha = 0.45f
         verdictBanner.setBackgroundResource(R.drawable.bg_verdict_neutral)
         verdictText.text = "Discarded — staging and manifest removed."
-        verdictText.setTextColor(colorRes(R.color.text_primary))
+        verdictText.setTextColor(colorAttr(R.attr.dn_text_primary))
         appendLog("discarded partial download")
     }
 
@@ -376,12 +376,12 @@ class MainActivity : Activity() {
         ratioPill.text = "MEASURING"
         statusPill.text = "PROBING"
         statusPill.setBackgroundResource(R.drawable.bg_pill_amber)
-        statusPill.setTextColor(colorRes(R.color.cellular_text))
+        statusPill.setTextColor(colorAttr(R.attr.dn_cellular_text))
         combineView.wifiLabel = "Wi-Fi —"
         combineView.cellularLabel = "Cellular —"
         verdictBanner.setBackgroundResource(R.drawable.bg_verdict_neutral)
         verdictText.text = "Probing networks and negotiating ranges…"
-        verdictText.setTextColor(colorRes(R.color.text_primary))
+        verdictText.setTextColor(colorAttr(R.attr.dn_text_primary))
         downloadSubline.text = "${request.destFile.name} · probing"
         segmentBar.removeAllViews()
         segmentBar.addView(View(this).apply {
@@ -482,57 +482,57 @@ class MainActivity : Activity() {
             isTorrent -> {
                 statusPill.text = "TORRENT LIVE"
                 statusPill.setBackgroundResource(R.drawable.bg_pill_teal)
-                statusPill.setTextColor(colorRes(R.color.wifi_text))
+                statusPill.setTextColor(colorAttr(R.attr.dn_wifi_text))
             }
             wifiBytes > 0 && cellBytes > 0 -> {
                 statusPill.text = "2 NETWORKS COMBINED"
                 statusPill.setBackgroundResource(R.drawable.bg_pill_teal)
-                statusPill.setTextColor(colorRes(R.color.wifi_text))
+                statusPill.setTextColor(colorAttr(R.attr.dn_wifi_text))
             }
             wifiBytes > 0 || cellBytes > 0 -> {
                 statusPill.text = "1 NETWORK LIVE"
                 statusPill.setBackgroundResource(R.drawable.bg_pill_amber)
-                statusPill.setTextColor(colorRes(R.color.cellular_text))
+                statusPill.setTextColor(colorAttr(R.attr.dn_cellular_text))
             }
         }
 
         when (p.state) {
             DownloadState.COMPLETE -> {
                 verdictBanner.setBackgroundResource(R.drawable.bg_verdict_pass)
-                verdictText.setTextColor(colorRes(R.color.wifi_text))
+                verdictText.setTextColor(colorAttr(R.attr.dn_wifi_text))
                 val location = DownloadFolder.current(this)?.label ?: "Downloads"
                 verdictText.text = "Complete — saved to $location/${fileNameText.text}"
             }
             DownloadState.FAILED -> {
                 verdictBanner.setBackgroundResource(R.drawable.bg_verdict_fail)
-                verdictText.setTextColor(colorRes(R.color.danger_text))
+                verdictText.setTextColor(colorAttr(R.attr.dn_danger_text))
                 verdictText.text = "Failed — ${p.error ?: "unknown error"}"
                 statusPill.text = "FAILED"
                 statusPill.setBackgroundResource(R.drawable.bg_pill_neutral)
-                statusPill.setTextColor(colorRes(R.color.danger_text))
+                statusPill.setTextColor(colorAttr(R.attr.dn_danger_text))
                 ratioPill.text = "FAILED"
             }
             DownloadState.PAUSED -> {
                 verdictBanner.setBackgroundResource(R.drawable.bg_verdict_neutral)
-                verdictText.setTextColor(colorRes(R.color.text_primary))
+                verdictText.setTextColor(colorAttr(R.attr.dn_text_primary))
                 verdictText.text = "Paused — tap Resume to continue (progress saved)"
                 statusPill.text = "PAUSED"
                 statusPill.setBackgroundResource(R.drawable.bg_pill_amber)
-                statusPill.setTextColor(colorRes(R.color.cellular_text))
+                statusPill.setTextColor(colorAttr(R.attr.dn_cellular_text))
                 ratioPill.text = "PAUSED"
             }
             DownloadState.CANCELLED -> {
                 verdictBanner.setBackgroundResource(R.drawable.bg_verdict_neutral)
-                verdictText.setTextColor(colorRes(R.color.text_primary))
+                verdictText.setTextColor(colorAttr(R.attr.dn_text_primary))
                 verdictText.text = "Cancelled"
                 statusPill.text = "CANCELLED"
                 statusPill.setBackgroundResource(R.drawable.bg_pill_neutral)
-                statusPill.setTextColor(colorRes(R.color.text_secondary))
+                statusPill.setTextColor(colorAttr(R.attr.dn_text_secondary))
                 ratioPill.text = "CANCELLED"
             }
             else -> {
                 verdictBanner.setBackgroundResource(R.drawable.bg_verdict_neutral)
-                verdictText.setTextColor(colorRes(R.color.text_primary))
+                verdictText.setTextColor(colorAttr(R.attr.dn_text_primary))
                 verdictText.text = if (isTorrent) "Downloading from swarm…" else "Downloading…"
             }
         }
@@ -582,7 +582,7 @@ class MainActivity : Activity() {
         ).filter { it.second > 0 }
         segments.forEachIndexed { index, (transport, bytes) ->
             val isWifi = transport == Transport.WIFI
-            val baseColor = colorRes(if (isWifi) R.color.wifi else R.color.cellular)
+            val baseColor = colorAttr(if (isWifi) R.attr.dn_wifi else R.attr.dn_cellular)
             val view = View(this).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
@@ -642,7 +642,7 @@ class MainActivity : Activity() {
         if (entries.isEmpty()) {
             networksList.addView(TextView(this).apply {
                 text = "No networks visible to the system right now."
-                setTextColor(colorRes(R.color.text_secondary))
+                setTextColor(colorAttr(R.attr.dn_text_secondary))
                 textSize = 14f
                 setPadding(0, dp(12), 0, dp(12))
             })
@@ -652,10 +652,10 @@ class MainActivity : Activity() {
     }
 
     private fun networkCard(entry: NetworkSnapshotEntry): View {
-        fun chip(text: String, bgRes: Int, colorRes: Int): TextView = TextView(this).apply {
+        fun chip(text: String, bgRes: Int, attrRes: Int): TextView = TextView(this).apply {
             this.text = text
             background = drawableRes(bgRes)
-            setTextColor(colorRes(colorRes))
+            setTextColor(colorAttr(attrRes))
             textSize = 11f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(dp(8), dp(4), dp(8), dp(4))
@@ -675,13 +675,13 @@ class MainActivity : Activity() {
         }
         val title = TextView(this).apply {
             text = name
-            setTextColor(colorRes(R.color.text_primary))
+            setTextColor(colorAttr(R.attr.dn_text_primary))
             textSize = 16f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         val iface = TextView(this).apply {
             text = entry.interfaceName ?: "unknown interface"
-            setTextColor(colorRes(R.color.text_tertiary))
+            setTextColor(colorAttr(R.attr.dn_text_tertiary))
             textSize = 12f
         }
         val left = LinearLayout(this).apply {
@@ -700,11 +700,11 @@ class MainActivity : Activity() {
             textSize = 12f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(
-                colorRes(
+                colorAttr(
                     when {
-                        entry.internetCapable && entry.validated -> if (isWifi) R.color.wifi_text else R.color.cellular_text
-                        entry.internetCapable -> R.color.text_secondary
-                        else -> R.color.danger_text
+                        entry.internetCapable && entry.validated -> if (isWifi) R.attr.dn_wifi_text else R.attr.dn_cellular_text
+                        entry.internetCapable -> R.attr.dn_text_secondary
+                        else -> R.attr.dn_danger_text
                     },
                 ),
             )
@@ -734,28 +734,28 @@ class MainActivity : Activity() {
             chip(
                 if (entry.internetCapable) "Internet" else "No internet",
                 if (entry.internetCapable) R.drawable.bg_pill_teal else R.drawable.bg_pill_neutral,
-                if (entry.internetCapable) R.color.wifi_text else R.color.text_secondary,
+                if (entry.internetCapable) R.attr.dn_wifi_text else R.attr.dn_text_secondary,
             ),
         )
         chips.addView(
             chip(
                 if (entry.validated) "Validated" else "Not validated",
                 R.drawable.bg_pill_neutral,
-                R.color.text_secondary,
+                R.attr.dn_text_secondary,
             ),
         )
         chips.addView(
             chip(
                 if (entry.metered) "Metered" else "Unmetered",
                 R.drawable.bg_pill_neutral,
-                R.color.text_secondary,
+                R.attr.dn_text_secondary,
             ),
         )
         if (entry.privateDnsServerName != null) {
-            chips.addView(chip("Private DNS", R.drawable.bg_pill_amber, R.color.cellular_text))
+            chips.addView(chip("Private DNS", R.drawable.bg_pill_amber, R.attr.dn_cellular_text))
         }
         if (entry.isVpn) {
-            chips.addView(chip("VPN", R.drawable.bg_pill_neutral, R.color.text_secondary))
+            chips.addView(chip("VPN", R.drawable.bg_pill_neutral, R.attr.dn_text_secondary))
         }
 
         return LinearLayout(this).apply {
@@ -813,8 +813,10 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
-    @Suppress("DEPRECATION")
-    private fun colorRes(id: Int): Int = resources.getColor(id, theme)
+    private fun colorAttr(attr: Int): Int {
+        val a = theme.obtainStyledAttributes(intArrayOf(attr))
+        try { return a.getColor(0, 0) } finally { a.recycle() }
+    }
 
     @Suppress("DEPRECATION")
     private fun drawableRes(id: Int) = resources.getDrawable(id, theme)

@@ -5,7 +5,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="?attr/dn_bg"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
@@ -28,7 +28,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="DualNet"
-                android:textColor="@color/text_primary"
+                android:textColor="?attr/dn_text_primary"
                 android:textSize="22sp"
                 android:textStyle="bold" />
 
@@ -46,7 +46,7 @@
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="5dp"
                 android:text="READY"
-                android:textColor="@color/wifi_text"
+                android:textColor="?attr/dn_wifi_text"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -62,7 +62,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="@color/border" />
+        android:background="?attr/dn_border" />
 
     <!-- Tab content -->
     <FrameLayout
@@ -114,7 +114,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="—"
-                            android:textColor="@color/text_primary"
+                            android:textColor="?attr/dn_text_primary"
                             android:textSize="44sp"
                             android:textStyle="bold" />
 
@@ -125,7 +125,7 @@
                             android:layout_marginStart="6dp"
                             android:layout_marginBottom="8dp"
                             android:text="MB/s"
-                            android:textColor="@color/text_tertiary"
+                            android:textColor="?attr/dn_text_tertiary"
                             android:textSize="16sp" />
 
                         <View
@@ -143,7 +143,7 @@
                             android:paddingHorizontal="10dp"
                             android:paddingVertical="5dp"
                             android:text="NOT MEASURED"
-                            android:textColor="@color/cellular_text"
+                            android:textColor="?attr/dn_cellular_text"
                             android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -171,14 +171,14 @@
                                 android:layout_height="wrap_content"
                                 android:fontFamily="monospace"
                                 android:text="0 MB/s"
-                                android:textColor="@color/wifi_text"
+                                android:textColor="?attr/dn_wifi_text"
                                 android:textSize="16sp" />
                         </LinearLayout>
 
                         <View
                             android:layout_width="1dp"
                             android:layout_height="36dp"
-                            android:background="@color/border" />
+                            android:background="?attr/dn_border" />
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -198,14 +198,14 @@
                                 android:layout_height="wrap_content"
                                 android:fontFamily="monospace"
                                 android:text="0 MB/s"
-                                android:textColor="@color/cellular_text"
+                                android:textColor="?attr/dn_cellular_text"
                                 android:textSize="16sp" />
                         </LinearLayout>
 
                         <View
                             android:layout_width="1dp"
                             android:layout_height="36dp"
-                            android:background="@color/border" />
+                            android:background="?attr/dn_border" />
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -225,7 +225,7 @@
                                 android:layout_height="wrap_content"
                                 android:fontFamily="monospace"
                                 android:text="0 MB/s"
-                                android:textColor="@color/text_primary"
+                                android:textColor="?attr/dn_text_primary"
                                 android:textSize="16sp" />
                         </LinearLayout>
                     </LinearLayout>
@@ -254,7 +254,7 @@
                             android:fontFamily="monospace"
                             android:gravity="center"
                             android:text="FILE"
-                            android:textColor="@color/text_secondary"
+                            android:textColor="?attr/dn_text_secondary"
                             android:textSize="11sp"
                             android:textStyle="bold" />
 
@@ -270,7 +270,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Your file"
-                                android:textColor="@color/text_primary"
+                                android:textColor="?attr/dn_text_primary"
                                 android:textSize="16sp"
                                 android:textStyle="bold" />
 
@@ -280,7 +280,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:text="Paste a link to begin"
-                                android:textColor="@color/text_secondary"
+                                android:textColor="?attr/dn_text_secondary"
                                 android:textSize="13sp" />
                         </LinearLayout>
                     </LinearLayout>
@@ -297,8 +297,8 @@
                         android:maxLines="2"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="10dp"
-                        android:textColor="@color/text_primary"
-                        android:textColorHint="@color/text_tertiary"
+                        android:textColor="?attr/dn_text_primary"
+                        android:textColorHint="?attr/dn_text_tertiary"
                         android:textSize="13sp" />
 
                     <Switch
@@ -308,7 +308,7 @@
                         android:layout_marginTop="8dp"
                         android:checked="false"
                         android:text="Allow cellular for this download"
-                        android:textColor="@color/text_secondary"
+                        android:textColor="?attr/dn_text_secondary"
                         android:textSize="14sp" />
 
                     <LinearLayout
@@ -322,7 +322,7 @@
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
-                            android:background="@color/track_bg" />
+                            android:background="?attr/dn_track_bg" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -342,7 +342,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
                             android:text="Wi-Fi"
-                            android:textColor="@color/text_secondary"
+                            android:textColor="?attr/dn_text_secondary"
                             android:textSize="12sp" />
 
                         <View
@@ -356,7 +356,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
                             android:text="Cellular"
-                            android:textColor="@color/text_secondary"
+                            android:textColor="?attr/dn_text_secondary"
                             android:textSize="12sp" />
 
                         <View
@@ -370,7 +370,7 @@
                             android:layout_height="wrap_content"
                             android:fontFamily="monospace"
                             android:text="Direct · no relay"
-                            android:textColor="@color/text_tertiary"
+                            android:textColor="?attr/dn_text_tertiary"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -380,7 +380,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:text="Direct to the origin over Wi-Fi and, only if cellular is allowed above, cellular too. No relay or VPN is involved. Daily cellular cap 1 GB applies."
-                        android:textColor="@color/text_tertiary"
+                        android:textColor="?attr/dn_text_tertiary"
                         android:textSize="12sp" />
 
                     <LinearLayout
@@ -400,7 +400,7 @@
                             android:minWidth="0dp"
                             android:text="Cancel"
                             android:textAllCaps="false"
-                            android:textColor="@color/danger_text"
+                            android:textColor="?attr/dn_danger_text"
                             android:textSize="15sp" />
 
                         <Button
@@ -416,7 +416,7 @@
                             android:minWidth="0dp"
                             android:text="Share"
                             android:textAllCaps="false"
-                            android:textColor="@color/text_primary"
+                            android:textColor="?attr/dn_text_primary"
                             android:textSize="15sp" />
 
                         <Button
@@ -431,7 +431,7 @@
                             android:minWidth="0dp"
                             android:text="Start download"
                             android:textAllCaps="false"
-                            android:textColor="@color/accent_on"
+                            android:textColor="?attr/dn_accent_on"
                             android:textSize="15sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -452,7 +452,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Paste a link, allow cellular if you want both networks, then tap Start download."
-                        android:textColor="@color/text_primary"
+                        android:textColor="?attr/dn_text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -496,7 +496,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Wi-Fi"
-                                android:textColor="@color/text_primary"
+                                android:textColor="?attr/dn_text_primary"
                                 android:textSize="16sp"
                                 android:textStyle="bold" />
 
@@ -505,7 +505,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="No measurement yet"
-                                android:textColor="@color/text_tertiary"
+                                android:textColor="?attr/dn_text_tertiary"
                                 android:textSize="12sp" />
                         </LinearLayout>
 
@@ -515,7 +515,7 @@
                             android:layout_height="wrap_content"
                             android:fontFamily="monospace"
                             android:text="0 MB/s"
-                            android:textColor="@color/wifi_text"
+                            android:textColor="?attr/dn_wifi_text"
                             android:textSize="20sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -534,7 +534,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
                         android:layout_marginVertical="14dp"
-                        android:background="@color/border" />
+                        android:background="?attr/dn_border" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -559,7 +559,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Cellular"
-                                android:textColor="@color/text_primary"
+                                android:textColor="?attr/dn_text_primary"
                                 android:textSize="16sp"
                                 android:textStyle="bold" />
 
@@ -568,7 +568,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="No measurement yet"
-                                android:textColor="@color/text_tertiary"
+                                android:textColor="?attr/dn_text_tertiary"
                                 android:textSize="12sp" />
                         </LinearLayout>
 
@@ -578,7 +578,7 @@
                             android:layout_height="wrap_content"
                             android:fontFamily="monospace"
                             android:text="0 MB/s"
-                            android:textColor="@color/cellular_text"
+                            android:textColor="?attr/dn_cellular_text"
                             android:textSize="20sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -621,7 +621,7 @@
                             android:layout_height="wrap_content"
                             android:fontFamily="monospace"
                             android:lineSpacingExtra="2dp"
-                            android:textColor="@color/text_secondary"
+                            android:textColor="?attr/dn_text_secondary"
                             android:textSize="11sp" />
                     </ScrollView>
                 </LinearLayout>
@@ -652,7 +652,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Networks"
-                        android:textColor="@color/text_primary"
+                        android:textColor="?attr/dn_text_primary"
                         android:textSize="20sp"
                         android:textStyle="bold" />
 
@@ -670,7 +670,7 @@
                         android:minHeight="48dp"
                         android:text="Refresh"
                         android:textAllCaps="false"
-                        android:textColor="@color/text_primary"
+                        android:textColor="?attr/dn_text_primary"
                         android:textSize="14sp" />
                 </LinearLayout>
 
@@ -680,7 +680,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Networks seen by this device right now."
-                    android:textColor="@color/text_secondary"
+                    android:textColor="?attr/dn_text_secondary"
                     android:textSize="13sp" />
 
                 <LinearLayout
@@ -696,7 +696,7 @@
                     android:layout_marginTop="16dp"
                     android:layout_marginBottom="24dp"
                     android:text="Addresses are never exported. Interface names and private-DNS hostnames only."
-                    android:textColor="@color/text_tertiary"
+                    android:textColor="?attr/dn_text_tertiary"
                     android:textSize="12sp" />
             </LinearLayout>
         </ScrollView>
@@ -719,7 +719,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Settings"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/dn_text_primary"
                     android:textSize="20sp"
                     android:textStyle="bold" />
 
@@ -750,7 +750,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:text="Download/DualNet · tap to change"
-                            android:textColor="@color/text_primary"
+                            android:textColor="?attr/dn_text_primary"
                             android:textSize="15sp" />
 
                         <TextView
@@ -764,39 +764,39 @@
                             android:focusable="true"
                             android:paddingVertical="2dp"
                             android:text="Use default (Download/DualNet)"
-                            android:textColor="@color/accent"
+                            android:textColor="?attr/dn_accent"
                             android:textSize="13sp"
                             android:visibility="gone" />
                     </LinearLayout>
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
 
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingVertical="10dp">
                         <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CELLULAR CONSENT" />
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Explicit tap to start each run" android:textColor="@color/text_primary" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Explicit tap to start each run" android:textColor="?attr/dn_text_primary" android:textSize="15sp" />
                     </LinearLayout>
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
 
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingVertical="10dp">
                         <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CELLULAR CAP" />
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="50 MB per phase · ~100 MB max per run" android:textColor="@color/text_primary" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="50 MB per phase · ~100 MB max per run" android:textColor="?attr/dn_text_primary" android:textSize="15sp" />
                     </LinearLayout>
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
 
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingVertical="10dp">
                         <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CONNECTION RULE" />
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Direct to origin · Wi-Fi + consented cellular" android:textColor="@color/text_primary" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Direct to origin · Wi-Fi + consented cellular" android:textColor="?attr/dn_text_primary" android:textSize="15sp" />
                     </LinearLayout>
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
 
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingVertical="10dp">
                         <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="EVIDENCE" />
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="On-device network binding · no IPs exported" android:textColor="@color/text_primary" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="On-device network binding · no IPs exported" android:textColor="?attr/dn_text_primary" android:textSize="15sp" />
                     </LinearLayout>
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
 
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingVertical="10dp">
                         <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SCOPE" />
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Real downloader — direct-origin, no relay" android:textColor="@color/text_primary" android:textSize="15sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Real downloader — direct-origin, no relay" android:textColor="?attr/dn_text_primary" android:textSize="15sp" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -806,7 +806,7 @@
                     android:layout_marginTop="16dp"
                     android:layout_marginBottom="24dp"
                     android:text="Mobile UI adapted from Plexo's desktop design (dark instrument panel, combined-network hero). Direct-origin downloads — no relay."
-                    android:textColor="@color/text_tertiary"
+                    android:textColor="?attr/dn_text_tertiary"
                     android:textSize="12sp" />
             </LinearLayout>
         </ScrollView>
@@ -815,13 +815,13 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="@color/border" />
+        android:background="?attr/dn_border" />
 
     <!-- Bottom tab bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="68dp"
-        android:background="@color/bg_secondary"
+        android:background="?attr/dn_bg_secondary"
         android:orientation="horizontal"
         android:paddingBottom="4dp">
 
@@ -841,7 +841,7 @@
                 android:layout_width="24dp"
                 android:layout_height="3dp"
                 android:layout_marginBottom="4dp"
-                android:background="@color/accent" />
+                android:background="?attr/dn_accent" />
 
             <ImageView
                 android:id="@+id/tabDownloadIcon"
@@ -875,7 +875,7 @@
                 android:layout_width="24dp"
                 android:layout_height="3dp"
                 android:layout_marginBottom="4dp"
-                android:background="@color/accent"
+                android:background="?attr/dn_accent"
                 android:visibility="invisible" />
 
             <ImageView
@@ -910,7 +910,7 @@
                 android:layout_width="24dp"
                 android:layout_height="3dp"
                 android:layout_marginBottom="4dp"
-                android:background="@color/accent"
+                android:background="?attr/dn_accent"
                 android:visibility="invisible" />
 
             <ImageView
