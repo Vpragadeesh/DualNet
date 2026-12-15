@@ -86,6 +86,25 @@ class PublishPlanTest {
     }
 
     @Test
+    fun `walkEntries keeps the on-disk name and the sanitised target apart`() {
+        // A copier must read "a:b.mkv" from disk but write "a_b.mkv" into the
+        // folder; sanitising the source path would look for a file that does
+        // not exist and silently publish nothing.
+        val root = Files.createTempDirectory("publish-plan-test").toFile()
+        try {
+            File(root, "a:b.mkv").writeText("payload")
+            val entries = walkEntries(root)
+            assertEquals(1, entries.size)
+            assertEquals("a:b.mkv", entries[0].sourcePath)
+            assertEquals("a_b.mkv", entries[0].targetPath)
+            assertFalse(entries[0].isDirectory)
+            assertEquals(listOf("a_b.mkv" to false), relativePaths(root))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `relativePaths yields a single entry for a file payload`() {
         val dir = Files.createTempDirectory("publish-plan-test").toFile()
         try {

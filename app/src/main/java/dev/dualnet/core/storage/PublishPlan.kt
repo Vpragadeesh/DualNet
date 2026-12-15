@@ -40,32 +40,51 @@ fun sanitizeName(raw: String): String {
 }
 
 /**
- * Walk order for a payload: `(relativePath, isDirectory)` entries with the
- * root's own entry excluded, so a copier is a flat loop. A single file yields
- * `[("<name>", false)]`. Within each directory, files come before
- * subdirectories (each followed by its own contents), names sorted — the
- * order is deterministic on every platform and parents always precede their
- * children. Separators are always `/`.
+ * One entry of a payload walk. [sourcePath] is where the bytes actually live on
+ * disk (raw, unsanitised) and [targetPath] is what to create in the chosen
+ * folder (sanitised). They differ whenever a torrent name contains a character
+ * SAF rejects, and conflating them makes the copier read a file that does not
+ * exist. Both use `/` separators.
  */
-fun relativePaths(source: File): List<Pair<String, Boolean>> {
+data class WalkEntry(
+    val sourcePath: String,
+    val targetPath: String,
+    val isDirectory: Boolean,
+)
+
+/**
+ * Walk order for a payload with the root's own entry excluded, so a copier is a
+ * flat loop. A single file yields one non-directory entry. Within each
+ * directory, files come before subdirectories (each followed by its own
+ * contents), names sorted — deterministic on every platform and parents always
+ * precede their children.
+ */
+fun walkEntries(source: File): List<WalkEntry> {
     if (!source.isDirectory) {
-        return listOf(sanitizeName(source.name).ifBlank { "download" } to false)
+        val name = source.name
+        return listOf(WalkEntry(name, sanitizeName(name), false))
     }
-    val out = mutableListOf<Pair<String, Boolean>>()
-    fun walk(dir: File, prefix: String) {
+    val out = mutableListOf<WalkEntry>()
+    fun walk(dir: File, sourcePrefix: String, targetPrefix: String) {
         val children = dir.listFiles()?.sortedBy { it.name } ?: return
-        // Every segment is sanitised: a torrent's own file/folder names are not
-        // under our control and a single ':' would fail document creation.
-        // Files first, then directories (with their contents) — see KDoc.
         for (child in children.filter { !it.isDirectory }) {
-            out += "$prefix${sanitizeName(child.name)}" to false
+            out += WalkEntry(
+                "$sourcePrefix${child.name}",
+                "$targetPrefix${sanitizeName(child.name)}",
+                false,
+            )
         }
         for (child in children.filter { it.isDirectory }) {
-            val rel = "$prefix${sanitizeName(child.name)}"
-            out += rel to true
-            walk(child, "$rel/")
+            val sourceRel = "$sourcePrefix${child.name}"
+            val targetRel = "$targetPrefix${sanitizeName(child.name)}"
+            out += WalkEntry(sourceRel, targetRel, true)
+            walk(child, "$sourceRel/", "$targetRel/")
         }
     }
-    walk(source, "")
+    walk(source, "", "")
     return out
 }
+
+/** Target-side projection of [walkEntries]: `(sanitised path, isDirectory)`. */
+fun relativePaths(source: File): List<Pair<String, Boolean>> =
+    walkEntries(source).map { it.targetPath to it.isDirectory }
