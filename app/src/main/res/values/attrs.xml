@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colour tokens resolved through the active theme (Dark/AMOLED/Light). -->
+    <attr name="dn_bg" format="color" />
+    <attr name="dn_bg_secondary" format="color" />
+    <attr name="dn_bg_tertiary" format="color" />
+    <attr name="dn_input_bg" format="color" />
+    <attr name="dn_track_bg" format="color" />
+    <attr name="dn_text_primary" format="color" />
+    <attr name="dn_text_secondary" format="color" />
+    <attr name="dn_text_tertiary" format="color" />
+    <attr name="dn_border" format="color" />
+    <attr name="dn_border_strong" format="color" />
+    <attr name="dn_wifi" format="color" />
+    <attr name="dn_wifi_bg" format="color" />
+    <attr name="dn_wifi_border" format="color" />
+    <attr name="dn_wifi_text" format="color" />
+    <attr name="dn_wifi_on_solid" format="color" />
+    <attr name="dn_cellular" format="color" />
+    <attr name="dn_cellular_bg" format="color" />
+    <attr name="dn_cellular_border" format="color" />
+    <attr name="dn_cellular_text" format="color" />
+    <attr name="dn_cellular_on_solid" format="color" />
+    <attr name="dn_accent" format="color" />
+    <attr name="dn_accent_on" format="color" />
+    <attr name="dn_danger_text" format="color" />
+    <attr name="dn_danger_bg" format="color" />
+    <attr name="dn_danger_border" format="color" />
+    <attr name="dn_neutral_text" format="color" />
+    <attr name="dn_neutral_bg" format="color" />
+</resources>

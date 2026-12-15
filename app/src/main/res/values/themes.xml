@@ -1,20 +1,129 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Dark (default): today's tokens, unchanged. -->
     <style name="Theme.DualNet" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorAccent">@color/accent</item>
-        <item name="android:textColorPrimary">@color/text_primary</item>
-        <item name="android:textColorSecondary">@color/text_secondary</item>
-        <item name="android:statusBarColor">@color/bg</item>
-        <item name="android:navigationBarColor">@color/bg_secondary</item>
+        <item name="android:windowBackground">?attr/dn_bg</item>
+        <item name="android:colorAccent">?attr/dn_accent</item>
+        <item name="android:textColorPrimary">?attr/dn_text_primary</item>
+        <item name="android:textColorSecondary">?attr/dn_text_secondary</item>
+        <item name="android:statusBarColor">?attr/dn_bg</item>
+        <item name="android:navigationBarColor">?attr/dn_bg_secondary</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:fontFamily">sans-serif</item>
+
+        <item name="dn_bg">@color/bg</item>
+        <item name="dn_bg_secondary">@color/bg_secondary</item>
+        <item name="dn_bg_tertiary">@color/bg_tertiary</item>
+        <item name="dn_input_bg">@color/input_bg</item>
+        <item name="dn_track_bg">@color/track_bg</item>
+        <item name="dn_text_primary">@color/text_primary</item>
+        <item name="dn_text_secondary">@color/text_secondary</item>
+        <item name="dn_text_tertiary">@color/text_tertiary</item>
+        <item name="dn_border">@color/border</item>
+        <item name="dn_border_strong">@color/border_strong</item>
+        <item name="dn_wifi">@color/wifi</item>
+        <item name="dn_wifi_bg">@color/wifi_bg</item>
+        <item name="dn_wifi_border">@color/wifi_border</item>
+        <item name="dn_wifi_text">@color/wifi_text</item>
+        <item name="dn_wifi_on_solid">@color/wifi_on_solid</item>
+        <item name="dn_cellular">@color/cellular</item>
+        <item name="dn_cellular_bg">@color/cellular_bg</item>
+        <item name="dn_cellular_border">@color/cellular_border</item>
+        <item name="dn_cellular_text">@color/cellular_text</item>
+        <item name="dn_cellular_on_solid">@color/cellular_on_solid</item>
+        <item name="dn_accent">@color/accent</item>
+        <item name="dn_accent_on">@color/accent_on</item>
+        <item name="dn_danger_text">@color/danger_text</item>
+        <item name="dn_danger_bg">@color/danger_bg</item>
+        <item name="dn_danger_border">@color/danger_border</item>
+        <item name="dn_neutral_text">@color/neutral_text</item>
+        <item name="dn_neutral_bg">@color/neutral_bg</item>
+    </style>
+
+    <!-- AMOLED Dark: pure-black background family, dark text/solids reused. -->
+    <style name="Theme.DualNet.Amoled" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">?attr/dn_bg</item>
+        <item name="android:colorAccent">?attr/dn_accent</item>
+        <item name="android:textColorPrimary">?attr/dn_text_primary</item>
+        <item name="android:textColorSecondary">?attr/dn_text_secondary</item>
+        <item name="android:statusBarColor">?attr/dn_bg</item>
+        <item name="android:navigationBarColor">?attr/dn_bg_secondary</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:fontFamily">sans-serif</item>
+
+        <item name="dn_bg">@color/bg_amoled</item>
+        <item name="dn_bg_secondary">@color/bg_secondary_amoled</item>
+        <item name="dn_bg_tertiary">@color/bg_tertiary_amoled</item>
+        <item name="dn_input_bg">@color/input_bg_amoled</item>
+        <item name="dn_track_bg">@color/track_bg_amoled</item>
+        <item name="dn_text_primary">@color/text_primary</item>
+        <item name="dn_text_secondary">@color/text_secondary</item>
+        <item name="dn_text_tertiary">@color/text_tertiary</item>
+        <item name="dn_border">@color/border_amoled</item>
+        <item name="dn_border_strong">@color/border_strong_amoled</item>
+        <item name="dn_wifi">@color/wifi</item>
+        <item name="dn_wifi_bg">@color/wifi_bg_amoled</item>
+        <item name="dn_wifi_border">@color/wifi_border</item>
+        <item name="dn_wifi_text">@color/wifi_text</item>
+        <item name="dn_wifi_on_solid">@color/wifi_on_solid</item>
+        <item name="dn_cellular">@color/cellular</item>
+        <item name="dn_cellular_bg">@color/cellular_bg_amoled</item>
+        <item name="dn_cellular_border">@color/cellular_border</item>
+        <item name="dn_cellular_text">@color/cellular_text</item>
+        <item name="dn_cellular_on_solid">@color/cellular_on_solid</item>
+        <item name="dn_accent">@color/accent</item>
+        <item name="dn_accent_on">@color/accent_on</item>
+        <item name="dn_danger_text">@color/danger_text</item>
+        <item name="dn_danger_bg">@color/danger_bg_amoled</item>
+        <item name="dn_danger_border">@color/danger_border</item>
+        <item name="dn_neutral_text">@color/neutral_text</item>
+        <item name="dn_neutral_bg">@color/neutral_bg_amoled</item>
+    </style>
+
+    <!-- Light: Material.Light parent so system widgets/status bar flip too. -->
+    <style name="Theme.DualNet.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">?attr/dn_bg</item>
+        <item name="android:colorAccent">?attr/dn_accent</item>
+        <item name="android:textColorPrimary">?attr/dn_text_primary</item>
+        <item name="android:textColorSecondary">?attr/dn_text_secondary</item>
+        <item name="android:statusBarColor">?attr/dn_bg</item>
+        <item name="android:navigationBarColor">?attr/dn_bg_secondary</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:fontFamily">sans-serif</item>
+
+        <item name="dn_bg">@color/bg_light</item>
+        <item name="dn_bg_secondary">@color/bg_secondary_light</item>
+        <item name="dn_bg_tertiary">@color/bg_tertiary_light</item>
+        <item name="dn_input_bg">@color/input_bg_light</item>
+        <item name="dn_track_bg">@color/track_bg_light</item>
+        <item name="dn_text_primary">@color/text_primary_light</item>
+        <item name="dn_text_secondary">@color/text_secondary_light</item>
+        <item name="dn_text_tertiary">@color/text_tertiary_light</item>
+        <item name="dn_border">@color/border_light</item>
+        <item name="dn_border_strong">@color/border_strong_light</item>
+        <item name="dn_wifi">@color/wifi_light</item>
+        <item name="dn_wifi_bg">@color/wifi_bg_light</item>
+        <item name="dn_wifi_border">@color/wifi_border_light</item>
+        <item name="dn_wifi_text">@color/wifi_text_light</item>
+        <item name="dn_wifi_on_solid">@color/wifi_on_solid_light</item>
+        <item name="dn_cellular">@color/cellular_light</item>
+        <item name="dn_cellular_bg">@color/cellular_bg_light</item>
+        <item name="dn_cellular_border">@color/cellular_border_light</item>
+        <item name="dn_cellular_text">@color/cellular_text_light</item>
+        <item name="dn_cellular_on_solid">@color/cellular_on_solid_light</item>
+        <item name="dn_accent">@color/accent_light</item>
+        <item name="dn_accent_on">@color/accent_on_light</item>
+        <item name="dn_danger_text">@color/danger_text_light</item>
+        <item name="dn_danger_bg">@color/danger_bg_light</item>
+        <item name="dn_danger_border">@color/danger_border_light</item>
+        <item name="dn_neutral_text">@color/neutral_text_light</item>
+        <item name="dn_neutral_bg">@color/neutral_bg_light</item>
     </style>
 
     <style name="MicroLabel">
         <item name="android:textSize">11sp</item>
         <item name="android:letterSpacing">0.18</item>
-        <item name="android:textColor">@color/text_tertiary</item>
+        <item name="android:textColor">?attr/dn_text_tertiary</item>
         <item name="android:textStyle">bold</item>
     </style>
 </resources>
