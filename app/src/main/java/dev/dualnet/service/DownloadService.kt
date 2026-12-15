@@ -8,12 +8,14 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import dev.dualnet.MainActivity
 import dev.dualnet.R
 import dev.dualnet.core.format.SpeedFormat
 import dev.dualnet.core.network.NetworkRegistry
+import dev.dualnet.core.storage.DownloadFolder
 import dev.dualnet.engine.DownloadBackend
 import dev.dualnet.engine.DownloadEngine
 import dev.dualnet.engine.DownloadProgress
@@ -61,12 +63,19 @@ class DownloadService : Service() {
             }
         }
 
-        fun start(context: Context, url: String, destPath: String, allowCellular: Boolean) {
+        fun start(
+            context: Context,
+            url: String,
+            destPath: String,
+            allowCellular: Boolean,
+            destTreeUri: String? = null,
+        ) {
             val intent = Intent(context, DownloadService::class.java).apply {
                 action = ACTION_START
                 putExtra("url", url)
                 putExtra("destPath", destPath)
                 putExtra("allowCellular", allowCellular)
+                putExtra("destTreeUri", destTreeUri)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
@@ -114,6 +123,12 @@ class DownloadService : Service() {
                 val url = intent.getStringExtra("url") ?: return START_NOT_STICKY
                 val destPath = intent.getStringExtra("destPath") ?: return START_NOT_STICKY
                 val allowCellular = intent.getBooleanExtra("allowCellular", false)
+                // Re-validated here, not trusted from the caller: a folder can be
+                // revoked between the tap and the service starting. A null result
+                // is exactly the default Download/DualNet/ path.
+                val destTreeUri = intent.getStringExtra("destTreeUri")
+                    ?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                    ?.takeIf { DownloadFolder.isGranted(applicationContext, it) }
                 lastDestPath = destPath
                 lastUrl = url
                 discardRequested = false
@@ -139,6 +154,7 @@ class DownloadService : Service() {
                             url = url,
                             destFile = File(destPath),
                             allowCellular = allowCellular,
+                            destTreeUri = destTreeUri,
                             onProgress = { progress ->
                                 latestProgress = progress
                                 listener?.invoke(progress)

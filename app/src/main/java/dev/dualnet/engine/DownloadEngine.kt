@@ -13,6 +13,7 @@ import dev.dualnet.core.http.handleId
 import dev.dualnet.core.network.HeldNetwork
 import dev.dualnet.core.network.NetworkRegistry
 import dev.dualnet.core.network.Transport
+import dev.dualnet.core.storage.DownloadFolder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
@@ -411,14 +412,18 @@ class DownloadEngine(
                     emit(DownloadState.FAILED, total, blocks.size, blocks.size, reason)
                     DownloadResult(DownloadState.FAILED, staging, total, downloaded, reason)
                 } else {
-                    val publishedUri = publishToDownloads(request, staging)
-                    if (publishedUri == null) {
-                        if (request.destFile.exists()) request.destFile.delete()
-                        check(staging.renameTo(request.destFile)) { "rename staging -> destination failed" }
+                    val published = publish(request, staging)
+                    if (published == null) {
+                        // Chosen folder refused the copy: keep staging + manifest so
+                        // the bytes survive and Resume can retry the publish.
+                        val reason = "couldn't save to the chosen folder: $publishFailure"
+                        emit(DownloadState.FAILED, total, blocks.size, blocks.size, reason)
+                        DownloadResult(DownloadState.FAILED, staging, total, total, reason)
+                    } else {
+                        manifestPath.delete()
+                        emit(DownloadState.COMPLETE, total, blocks.size, blocks.size, null)
+                        DownloadResult(DownloadState.COMPLETE, request.destFile, total, total, null, published)
                     }
-                    manifestPath.delete()
-                    emit(DownloadState.COMPLETE, total, blocks.size, blocks.size, null)
-                    DownloadResult(DownloadState.COMPLETE, request.destFile, total, total, null, publishedUri)
                 }
             }
         }
@@ -745,13 +750,17 @@ class DownloadEngine(
             stopMode == StopMode.PAUSE -> DownloadResult(DownloadState.PAUSED, staging, total, written, null)
             status == DownloadState.FAILED -> DownloadResult(DownloadState.FAILED, staging, total, written, error)
             else -> {
-                val publishedUri = publishToDownloads(request, staging)
-                if (publishedUri == null) {
-                    if (request.destFile.exists()) request.destFile.delete()
-                    check(staging.renameTo(request.destFile)) { "rename staging -> destination failed" }
+                val published = publish(request, staging)
+                if (published == null) {
+                    // Same rule as the chunked path: never destroy bytes the user
+                    // already paid for because the chosen folder failed.
+                    val reason = "couldn't save to the chosen folder: $publishFailure"
+                    emitProgress(request, DownloadState.FAILED, total, sampler, 0, 0, reason)
+                    DownloadResult(DownloadState.FAILED, staging, total, written, reason)
+                } else {
+                    emitProgress(request, DownloadState.COMPLETE, total, sampler, 0, 0)
+                    DownloadResult(DownloadState.COMPLETE, request.destFile, total, written, null, published)
                 }
-                emitProgress(request, DownloadState.COMPLETE, total, sampler, 0, 0)
-                DownloadResult(DownloadState.COMPLETE, request.destFile, total, written, null, publishedUri)
             }
         }
     }
@@ -768,7 +777,40 @@ class DownloadEngine(
         runCatching { request.onProgress(sampler.snapshot(state, total, doneBlocks, totalBlocks, error)) }
     }
 
-    // ---------- publish (MediaStore Downloads, BUG-05) ----------
+    // ---------- publish ----------
+
+    /** Why the last [publish] returned null; only read immediately after a null. */
+    private var publishFailure: String = "unknown error"
+
+    /**
+     * Publish the finished staging file and, on success, delete staging.
+     *
+     * Null means the download cannot be reported as complete. With no folder
+     * chosen the pre-existing MediaStore path runs and its rename fallback
+     * still applies; with a folder chosen a failure keeps staging intact so the
+     * user can retry instead of losing the transfer.
+     */
+    private fun publish(request: DownloadRequest, staging: File): android.net.Uri? {
+        val treeUri = request.destTreeUri
+        if (treeUri != null) {
+            when (val outcome = DownloadFolder.publish(context, staging, request.destFile.name)) {
+                is DownloadFolder.Outcome.Published -> {
+                    staging.delete()
+                    return outcome.uri
+                }
+                is DownloadFolder.Outcome.Failed -> {
+                    publishFailure = outcome.reason
+                    return null
+                }
+            }
+        }
+        val publishedUri = publishToDownloads(request, staging)
+        if (publishedUri == null) {
+            if (request.destFile.exists()) request.destFile.delete()
+            check(staging.renameTo(request.destFile)) { "rename staging -> destination failed" }
+        }
+        return publishedUri
+    }
 
     /** Copy staging into public Downloads/DualNet via MediaStore. Null on any failure (caller falls back to rename). */
     private fun publishToDownloads(request: DownloadRequest, staging: File): android.net.Uri? {
