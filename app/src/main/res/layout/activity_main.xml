@@ -124,7 +124,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
                             android:layout_marginBottom="8dp"
-                            android:text="MB/s"
+                            android:text="KB/s"
                             android:textColor="?attr/dn_text_tertiary"
                             android:textSize="16sp" />
 
@@ -170,7 +170,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="monospace"
-                                android:text="0 MB/s"
+                                android:text="0 KB/s"
                                 android:textColor="?attr/dn_wifi_text"
                                 android:textSize="16sp" />
                         </LinearLayout>
@@ -197,7 +197,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="monospace"
-                                android:text="0 MB/s"
+                                android:text="0 KB/s"
                                 android:textColor="?attr/dn_cellular_text"
                                 android:textSize="16sp" />
                         </LinearLayout>
@@ -224,7 +224,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="monospace"
-                                android:text="0 MB/s"
+                                android:text="0 KB/s"
                                 android:textColor="?attr/dn_text_primary"
                                 android:textSize="16sp" />
                         </LinearLayout>
@@ -514,7 +514,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFamily="monospace"
-                            android:text="0 MB/s"
+                            android:text="0 KB/s"
                             android:textColor="?attr/dn_wifi_text"
                             android:textSize="20sp"
                             android:textStyle="bold" />
@@ -577,7 +577,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFamily="monospace"
-                            android:text="0 MB/s"
+                            android:text="0 KB/s"
                             android:textColor="?attr/dn_cellular_text"
                             android:textSize="20sp"
                             android:textStyle="bold" />

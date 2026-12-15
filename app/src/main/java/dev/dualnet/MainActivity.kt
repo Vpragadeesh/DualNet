@@ -431,7 +431,7 @@ class MainActivity : Activity() {
         fileNameText.text = request.destFile.name
         fileTileText.text = tileTextFor(request.destFile.name)
         totalSpeedText.text = "—"
-        totalUnitText.text = "MB/s"
+        totalUnitText.text = SpeedFormat.parts(0).second
         statWifiText.text = "—"
         statCellText.text = "—"
         statCombinedText.text = "—"
@@ -505,10 +505,11 @@ class MainActivity : Activity() {
             totalUnitText.text = parts.second
         } else {
             totalSpeedText.text = "—"
+            totalUnitText.text = SpeedFormat.parts(0).second
         }
-        statWifiText.text = if (wifiSpeed > 0) SpeedFormat.format(wifiSpeed) else "0 MB/s"
-        statCellText.text = if (cellSpeed > 0) SpeedFormat.format(cellSpeed) else "0 MB/s"
-        statCombinedText.text = if (heroBps > 0) SpeedFormat.format(heroBps) else "0 MB/s"
+        statWifiText.text = if (wifiSpeed > 0) SpeedFormat.format(wifiSpeed) else SpeedFormat.format(0)
+        statCellText.text = if (cellSpeed > 0) SpeedFormat.format(cellSpeed) else SpeedFormat.format(0)
+        statCombinedText.text = if (heroBps > 0) SpeedFormat.format(heroBps) else SpeedFormat.format(0)
         // Swarm traffic is not attributable to a radio, so a torrent shows
         // bytes with no per-transport split.
         val isTorrent = wifiBytes == 0L && cellBytes == 0L && p.downloadedBytes > 0
@@ -616,7 +617,7 @@ class MainActivity : Activity() {
         metaText: TextView,
         progress: ProgressBar,
     ) {
-        speedText.text = if (speedBps > 0) SpeedFormat.format(speedBps) else "0 MB/s"
+        speedText.text = if (speedBps > 0) SpeedFormat.format(speedBps) else SpeedFormat.format(0)
         val entry = snapshot
             .filter { it.transport == transport }
             .firstOrNull { it.internetCapable } ?: snapshot.firstOrNull { it.transport == transport }
@@ -874,8 +875,6 @@ class MainActivity : Activity() {
     }
 
     // ---------- formatting ----------
-
-    private fun SpeedFormat.format(bps: Long): String = String.format(Locale.US, "%.1f", bps / 1_000_000.0)
 
     private fun fmtMB(bytes: Long): String = String.format(Locale.US, "%.1f MB", bytes / 1_000_000.0)
 

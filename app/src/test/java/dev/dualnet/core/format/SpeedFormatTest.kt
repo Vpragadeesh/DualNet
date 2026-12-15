@@ -7,9 +7,9 @@ class SpeedFormatTest {
 
     @Test
     fun `bytes per second below one KB`() {
-        assertEquals("0 B/s", SpeedFormat.format(0L))
-        assertEquals("512 B/s", SpeedFormat.format(512L))
-        assertEquals("999 B/s", SpeedFormat.format(999L))
+        assertEquals("0 KB/s", SpeedFormat.format(0L))
+        assertEquals("0.5 KB/s", SpeedFormat.format(512L))
+        assertEquals("1 KB/s", SpeedFormat.format(999L))
     }
 
     @Test
