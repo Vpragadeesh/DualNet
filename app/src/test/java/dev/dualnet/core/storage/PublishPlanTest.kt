@@ -105,6 +105,35 @@ class PublishPlanTest {
     }
 
     @Test
+    fun `targetCollisions reports names that sanitise to the same path`() {
+        // "a:b.txt" and "a?b.txt" are two different files on disk but one
+        // document name in the chosen folder. Publishing both silently
+        // overwrites the first with the second, losing payload.
+        val root = Files.createTempDirectory("publish-plan-test").toFile()
+        try {
+            File(root, "a:b.txt").writeText("1")
+            File(root, "a?b.txt").writeText("2")
+            File(root, "ok.txt").writeText("3")
+            assertEquals(listOf("a_b.txt"), targetCollisions(walkEntries(root)))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `targetCollisions is empty for a clean tree`() {
+        val root = Files.createTempDirectory("publish-plan-test").toFile()
+        try {
+            File(root, "a.txt").writeText("1")
+            File(root, "Subs").mkdirs()
+            File(root, "Subs/a.txt").writeText("2")
+            assertEquals(emptyList<String>(), targetCollisions(walkEntries(root)))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `relativePaths yields a single entry for a file payload`() {
         val dir = Files.createTempDirectory("publish-plan-test").toFile()
         try {

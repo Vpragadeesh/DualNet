@@ -164,7 +164,26 @@ object DownloadFolder {
         name: String,
     ): Outcome {
         val created = mutableListOf<Uri>()
+
+        // Every failure below must remove what this attempt created, so a retry
+        // never inherits a half-folder whose stale children get merged back in.
+        // Returning Outcome.Failed directly from a branch would skip that, so all
+        // exits funnel through here.
+        fun rollback(reason: String): Nothing {
+            for (uri in created.asReversed()) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+            // Documents that already existed are never deleted, so the message
+            // says what could not be saved rather than claiming a clean slate.
+            throw RollbackSignal(reason)
+        }
+
         try {
+            val entries = walkEntries(source)
+            // Two different files sanitising to one name would overwrite each
+            // other; refuse rather than silently drop payload.
+            targetCollisions(entries).firstOrNull()?.let {
+                return Outcome.Failed("the torrent has two entries that would both be saved as $it")
+            }
+
             val folderUri = existing?.uri ?: runCatching {
                 DocumentsContract.createDocument(resolver, rootUri, DocumentsContract.Document.MIME_TYPE_DIR, name)
             }.getOrNull() ?: return Outcome.Failed("couldn't create the folder $name")
@@ -172,19 +191,24 @@ object DownloadFolder {
 
             // target directory path -> document id, seeded with the payload root.
             val dirIds = mutableMapOf("" to DocumentsContract.getDocumentId(folderUri))
-            for (entry in walkEntries(source)) {
+            for (entry in entries) {
                 val parentTarget = entry.targetPath.substringBeforeLast('/', "")
                 val leaf = entry.targetPath.substringAfterLast('/')
                 val parentId = dirIds[parentTarget]
                     ?: return Outcome.Failed("couldn't rebuild the folder layout for $name")
                 val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
                 val child = findChild(resolver, treeUri, parentId, leaf)
+                if (child != null && child.isDirectory != entry.isDirectory) {
+                    // Never delete the user's entry to make room for ours.
+                    val what = if (child.isDirectory) "folder" else "file"
+                    return Outcome.Failed("a $what named $leaf is already in that folder")
+                }
                 if (entry.isDirectory) {
                     val childUri = child?.uri ?: runCatching {
                         DocumentsContract.createDocument(
                             resolver, parentUri, DocumentsContract.Document.MIME_TYPE_DIR, leaf,
                         )
-                    }.getOrNull() ?: return Outcome.Failed("couldn't create the folder $leaf")
+                    }.getOrNull() ?: rollback("couldn't create the folder $leaf")
                     if (child == null) created += childUri
                     dirIds[entry.targetPath] = DocumentsContract.getDocumentId(childUri)
                 } else {
@@ -192,18 +216,26 @@ object DownloadFolder {
                     val sourceFile = File(source, entry.sourcePath.replace('/', File.separatorChar))
                     val childUri = child?.uri ?: runCatching {
                         DocumentsContract.createDocument(resolver, parentUri, mimeFor(leaf), leaf)
-                    }.getOrNull() ?: return Outcome.Failed("couldn't create $leaf")
+                    }.getOrNull() ?: rollback("couldn't create $leaf")
                     if (child == null) created += childUri
-                    writeInto(resolver, childUri, sourceFile)
+                    try {
+                        writeInto(resolver, childUri, sourceFile)
+                    } catch (e: Exception) {
+                        rollback("the folder refused $leaf: ${reasonFor(e)}")
+                    }
                 }
             }
             return Outcome.Published(folderUri)
+        } catch (e: RollbackSignal) {
+            return Outcome.Failed(e.message ?: "the folder rejected part of the torrent")
         } catch (e: Exception) {
-            // Roll back this attempt so a retry does not inherit a half-folder.
             for (uri in created.asReversed()) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
             return Outcome.Failed(reasonFor(e))
         }
     }
+
+    /** Internal control flow for [publishTree]: unwinds to the handler after rollback. */
+    private class RollbackSignal(reason: String) : Exception(reason)
 
     private fun writeInto(resolver: ContentResolver, target: Uri, source: File) {
         resolver.openOutputStream(target, "wt")?.use { out ->

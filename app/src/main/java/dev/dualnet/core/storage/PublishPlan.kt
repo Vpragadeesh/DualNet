@@ -88,3 +88,18 @@ fun walkEntries(source: File): List<WalkEntry> {
 /** Target-side projection of [walkEntries]: `(sanitised path, isDirectory)`. */
 fun relativePaths(source: File): List<Pair<String, Boolean>> =
     walkEntries(source).map { it.targetPath to it.isDirectory }
+
+/**
+ * Target paths produced by more than one entry, sorted.
+ *
+ * Sanitising is not injective: `a:b.txt` and `a?b.txt` both become `a_b.txt`,
+ * and a file `Subs` plus a directory `S?bs` can collide too. Copying both would
+ * have the second silently overwrite the first, so the caller refuses the
+ * publish instead. Path comparison is case-sensitive, matching how providers
+ * are queried by display name.
+ */
+fun targetCollisions(entries: List<WalkEntry>): List<String> =
+    entries.groupBy { it.targetPath }
+        .filterValues { it.size > 1 }
+        .keys
+        .sorted()

@@ -838,11 +838,16 @@ class DownloadEngine(
             } else {
                 resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             } ?: return null
-            val copied = resolver.openOutputStream(uri)?.use { out ->
+            // "wt" truncates: without it a shorter replacement of a same-named
+            // larger file would keep the old trailing bytes.
+            val copied = resolver.openOutputStream(uri, "wt")?.use { out ->
                 staging.inputStream().use { input -> input.copyTo(out) }
             }
             if (copied == null) {
-                runCatching { resolver.delete(uri, null, null) }
+                // Delete only a row this attempt inserted. A row handed back by
+                // findExistingDownload belongs to an earlier download, and
+                // removing it would destroy a file the user already has.
+                if (existing == null) runCatching { resolver.delete(uri, null, null) }
                 return null
             }
             val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
