@@ -257,7 +257,7 @@ class MainActivity : Activity() {
         } else {
             // The choice outlives a lost grant, so say which one is in force
             // instead of showing a folder the next download will not use.
-            val usable = DownloadFolder.isGranted(this, current.treeUri)
+            val usable = DownloadFolder.isReachable(this, current.treeUri)
             saveLocationValue.text = if (usable) {
                 "${current.label} · tap to change"
             } else {
@@ -277,7 +277,7 @@ class MainActivity : Activity() {
      */
     private fun activeTreeUri(): Uri? {
         val current = DownloadFolder.current(this) ?: return null
-        if (DownloadFolder.isGranted(this, current.treeUri)) return current.treeUri
+        if (DownloadFolder.isReachable(this, current.treeUri)) return current.treeUri
         toast("Saved folder is unavailable right now — saving to Download/DualNet. Tap SAVE LOCATION to re-pick.")
         return null
     }

@@ -128,7 +128,7 @@ class DownloadService : Service() {
                 // is exactly the default Download/DualNet/ path.
                 val destTreeUri = intent.getStringExtra("destTreeUri")
                     ?.let { runCatching { Uri.parse(it) }.getOrNull() }
-                    ?.takeIf { DownloadFolder.isGranted(applicationContext, it) }
+                    ?.takeIf { DownloadFolder.isReachable(applicationContext, it) }
                 lastDestPath = destPath
                 lastUrl = url
                 discardRequested = false

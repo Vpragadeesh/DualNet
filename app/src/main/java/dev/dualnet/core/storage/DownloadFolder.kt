@@ -89,6 +89,25 @@ object DownloadFolder {
         }
     }.getOrDefault(false)
 
+    /** True when the tree is both granted and its root document still resolves (not deleted). */
+    fun isReachable(context: Context, treeUri: Uri): Boolean =
+        isGranted(context, treeUri) && treeExists(context, treeUri)
+
+    /** A persisted grant outlives the folder itself: deleting it in Files leaves the grant. */
+    private fun treeExists(context: Context, treeUri: Uri): Boolean {
+        val rootId = treeDocumentId(treeUri) ?: return false
+        val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
+        return runCatching {
+            context.contentResolver.query(
+                rootUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+                null,
+                null,
+                null,
+            )?.use { it.moveToFirst() } == true
+        }.getOrDefault(false)
+    }
+
     // ---------- publish ----------
 
     /**
@@ -118,6 +137,7 @@ object DownloadFolder {
     ): Outcome {
         val destTreeUri = treeUri ?: current(context)?.treeUri ?: return Outcome.Failed("no folder chosen")
         if (!isGranted(context, destTreeUri)) return Outcome.Failed("folder access was revoked")
+        if (!treeExists(context, destTreeUri)) return Outcome.Failed("the chosen folder no longer exists")
         val rootId = treeDocumentId(destTreeUri)
             ?: return Outcome.Failed("the chosen folder is not reachable")
         val resolver = context.contentResolver
