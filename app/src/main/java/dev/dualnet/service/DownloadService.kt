@@ -161,7 +161,12 @@ class DownloadService : Service() {
                                 updateNotification(progress)
                             },
                         )
-                        lastResult = torrentEngine?.download(request) ?: httpEngine!!.download(request)
+                        val result = torrentEngine?.download(request) ?: httpEngine!!.download(request)
+                        lastResult = if (torrentEngine != null && destTreeUri != null) {
+                            publishTorrent(result, torrentEngine)
+                        } else {
+                            result
+                        }
                     } finally {
                         engine = null
                         running = false
@@ -177,6 +182,38 @@ class DownloadService : Service() {
                 return START_NOT_STICKY
             }
             else -> return START_NOT_STICKY
+        }
+    }
+
+    /**
+     * Copy a finished torrent into the folder the user picked.
+     *
+     * Only a COMPLETE torrent is published; paused/cancelled never get here.
+     * On success the app-private copy is deleted (the user chose copy-on-publish
+     * staging). On failure everything is kept — the pieces stay on disk, so
+     * re-adding the magnet re-checks and continues — and the download reports
+     * FAILED rather than silently landing somewhere the user did not pick.
+     */
+    private fun publishTorrent(result: DownloadResult, torrent: TorrentEngine): DownloadResult {
+        if (result.state != DownloadState.COMPLETE) return result
+        val produced = torrent.producedContent() ?: result.file
+        if (!produced.exists()) {
+            return result.copy(
+                state = DownloadState.FAILED,
+                error = "couldn't save to the chosen folder: the torrent wrote nothing to copy",
+            )
+        }
+        return when (val outcome = DownloadFolder.publish(applicationContext, produced, produced.name)) {
+            is DownloadFolder.Outcome.Published -> {
+                // Delete only the payload; saveRoot is libtorrent's own root and
+                // removing it would take unrelated downloads with it.
+                runCatching { produced.deleteRecursively() }
+                result.copy(file = produced, publishedUri = outcome.uri)
+            }
+            is DownloadFolder.Outcome.Failed -> result.copy(
+                state = DownloadState.FAILED,
+                error = "couldn't save to the chosen folder: ${outcome.reason}",
+            )
         }
     }
 

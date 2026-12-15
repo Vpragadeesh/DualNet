@@ -36,6 +36,17 @@ class TorrentEngine : DownloadBackend {
     /** Folder libtorrent actually writes into; may differ from the dn-derived name. */
     @Volatile private var contentPath: File? = null
 
+    /**
+     * What libtorrent actually wrote: a single file, or a directory for a
+     * multi-file torrent. Null when the swarm never reported a payload name.
+     *
+     * [DownloadResult.file] cannot be used for this: it starts as
+     * `request.destFile` (a name derived from the magnet's `dn` text) and
+     * libtorrent does not write there, so publishing or deleting based on it
+     * would miss the real payload entirely.
+     */
+    fun producedContent(): File? = contentPath
+
     override fun pause() {
         stopMode.set(TorrentStopMode.PAUSE)
     }
