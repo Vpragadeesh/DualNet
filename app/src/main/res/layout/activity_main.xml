@@ -306,7 +306,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:checked="false"
+                        android:checked="true"
                         android:text="Allow cellular for this download"
                         android:textColor="?attr/dn_text_secondary"
                         android:textSize="14sp" />
