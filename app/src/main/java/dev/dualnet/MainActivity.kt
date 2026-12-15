@@ -32,6 +32,7 @@ import dev.dualnet.core.format.SpeedFormat
 import dev.dualnet.core.network.Transport
 import dev.dualnet.core.storage.DownloadFolder
 import dev.dualnet.ui.CombineDiagramView
+import dev.dualnet.ui.ThemeMode
 import java.io.File
 import java.util.Locale
 
@@ -77,6 +78,9 @@ class MainActivity : Activity() {
     private lateinit var saveLocationRow: LinearLayout
     private lateinit var saveLocationValue: TextView
     private lateinit var saveLocationReset: TextView
+    private lateinit var themeRow: LinearLayout
+    private lateinit var themeValue: TextView
+    private var themeMode: ThemeMode = ThemeMode.DARK
 
     private lateinit var screens: List<View>
     private lateinit var tabRoots: List<LinearLayout>
@@ -92,6 +96,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        themeMode = ThemeMode.fromStored(
+            getSharedPreferences(DownloadFolder.PREFS, MODE_PRIVATE).getString(KEY_THEME, null),
+        )
+        setTheme(styleFor(themeMode))
         setContentView(R.layout.activity_main)
 
         startButton = findViewById(R.id.startButton)
@@ -126,6 +134,8 @@ class MainActivity : Activity() {
         saveLocationRow = findViewById(R.id.saveLocationRow)
         saveLocationValue = findViewById(R.id.saveLocationValue)
         saveLocationReset = findViewById(R.id.saveLocationReset)
+        themeRow = findViewById(R.id.themeRow)
+        themeValue = findViewById(R.id.themeValue)
 
         screens = listOf(
             findViewById(R.id.screenDownload),
@@ -156,6 +166,7 @@ class MainActivity : Activity() {
             root.setOnClickListener { showScreen(index) }
         }
         findViewById<Button>(R.id.refreshNetworksButton).setOnClickListener { renderNetworks() }
+        themeRow.setOnClickListener { cycleTheme() }
         saveLocationRow.setOnClickListener { pickDownloadFolder() }
         saveLocationReset.setOnClickListener {
             DownloadFolder.clear(this)
@@ -163,6 +174,7 @@ class MainActivity : Activity() {
             appendLog("save location reset to Download/DualNet")
         }
         renderSaveLocation()
+        renderTheme()
 
         cancelButton.alpha = 0.45f
         shareButton.alpha = 0.45f
@@ -247,6 +259,26 @@ class MainActivity : Activity() {
         } else {
             toast("That folder can't be written to — keeping the current location")
         }
+    }
+
+    // ---------- theme ----------
+
+    private fun styleFor(mode: ThemeMode): Int = when (mode) {
+        ThemeMode.DARK -> R.style.Theme_DualNet
+        ThemeMode.AMOLED -> R.style.Theme_DualNet_Amoled
+        ThemeMode.LIGHT -> R.style.Theme_DualNet_Light
+    }
+
+    private fun renderTheme() {
+        themeValue.text = "${themeMode.label} · tap to change"
+    }
+
+    private fun cycleTheme() {
+        themeMode = themeMode.next()
+        getSharedPreferences(DownloadFolder.PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_THEME, themeMode.stored)
+            .apply()
+        recreate()
     }
 
     private fun renderSaveLocation() {
@@ -824,5 +856,6 @@ class MainActivity : Activity() {
     private companion object {
         /** ACTION_OPEN_DOCUMENT_TREE result; plain Activity, so it is a request code, not a contract. */
         const val REQUEST_TREE = 0xD1
+        const val KEY_THEME = "theme"
     }
 }

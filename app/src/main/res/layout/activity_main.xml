@@ -733,6 +733,29 @@
                     android:paddingVertical="6dp">
 
                     <LinearLayout
+                        android:id="@+id/themeRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?android:attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:contentDescription="Choose theme"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:paddingVertical="10dp">
+
+                        <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="THEME" />
+                        <TextView
+                            android:id="@+id/themeValue"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Dark · tap to change"
+                            android:textColor="?attr/dn_text_primary"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
+
+                    <LinearLayout
                         android:id="@+id/saveLocationRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
