@@ -200,6 +200,7 @@ class MainActivity : Activity() {
     /** Share → DualNet: take the first http(s) link out of the shared text and start it. */
     private fun handleSharedIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND) return
+        intent.action = null // consumed: recreate() (theme change) replays this intent in onCreate
         val shared = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
         val url = shared.split(Regex("\\s+")).firstOrNull { token ->
             token.startsWith("http://", ignoreCase = true) ||
