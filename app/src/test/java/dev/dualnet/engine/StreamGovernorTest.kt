@@ -45,6 +45,21 @@ class StreamGovernorTest {
     }
 
     @Test
+    fun `quiet windows accumulate until the path is refreshed`() {
+        val g = governor(min = 1, maxStreams = 4)
+        g.next(currentStreams = 2, bytes = 100_000L, windowMs = 100L)
+        repeat(3) { g.next(currentStreams = 1, bytes = 0L, windowMs = 100L) }
+        assertEquals(3, g.quietWindows())
+
+        // The caller refreshed this path's calls: the count restarts, so the
+        // next quiet window is the first one again (no refresh/log every tick).
+        g.onRefreshed(currentStreams = 1)
+        assertEquals(0, g.quietWindows())
+        g.next(currentStreams = 1, bytes = 0L, windowMs = 100L)
+        assertEquals(1, g.quietWindows())
+    }
+
+    @Test
     fun `does not grow while saturated`() {
         val g = governor(maxStreams = 4)
         // Grow to 2.

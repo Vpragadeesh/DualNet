@@ -283,6 +283,17 @@ Verified on device: re-downloading `10Mb.dat` after the fix updated the
 existing row in place (file mtime moved to the new run, row count
 unchanged, no `(1)` appeared).
 
+### BUG-24 [S3] "refresh stalled path" re-fired every governor tick
+Evidence: logcat from the capped-cellular Arch ISO run repeated
+`refresh stalled path CELLULAR after 6 quiet windows` each tick while the
+capped path sat idle, though the calls had already been cancelled once.
+Error: `StreamGovernor.quietWindows()` only resets when bytes move, so the
+counter stayed at/over `STALL_WINDOWS` and `cancelTransport` ran (and logged)
+on every tick until a refresh happened to move bytes again.
+Fix: `StreamGovernor.onRefreshed()` resets the quiet count after the caller
+refreshes that path; `adaptStreams` calls it right after `cancelTransport`.
+Covered by the JVM test `quiet windows accumulate until the path is refreshed`.
+
 ## Verification status after the 2026-12-15 second device pass
 
 Closed on device:

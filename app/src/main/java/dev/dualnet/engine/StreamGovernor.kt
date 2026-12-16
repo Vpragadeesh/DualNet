@@ -57,6 +57,15 @@ class StreamGovernor(
         return result
     }
 
+    /**
+     * Called after the caller refreshed this path's stalled calls, so the quiet
+     * count restarts instead of re-triggering a refresh on every tick.
+     */
+    fun onRefreshed(currentStreams: Int) {
+        stallWindows = 0
+        lastStreams = currentStreams
+    }
+
     fun isSaturated(): Boolean = saturated
     fun quietWindows(): Int = stallWindows
 }

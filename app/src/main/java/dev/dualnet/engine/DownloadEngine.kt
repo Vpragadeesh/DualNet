@@ -650,6 +650,9 @@ class DownloadEngine(
             if (quiet >= STALL_WINDOWS && someoneMoved) {
                 Log.i(TAG, "refresh stalled path $transport after $quiet quiet windows")
                 cancelTransport(transport)
+                // The quiet count restarted: without this the path re-refreshes
+                // (and re-logs) every tick until bytes flow again.
+                governors[transport]?.onRefreshed(next)
             }
         }
         // Nothing moved anywhere for a long while while work remains: fail
