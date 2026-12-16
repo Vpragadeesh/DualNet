@@ -194,6 +194,10 @@ class TorrentEngine(context: Context) : DownloadBackend {
         var lastSampleAt = startedAt
         var lastWifiTotal = 0L
         var lastCellTotal = 0L
+        // Once peers report their wire, the split sum is the authoritative rate:
+        // the old EMA of wanted-bytes measured a different window and could show
+        // a combined speed below a single radio's row.
+        var splitActive = false
         // Bytes already on disk when this run started (resumed pieces) are not
         // part of this session's transfer, so the average excludes them.
         var sessionBase = -1L
@@ -242,19 +246,27 @@ class TorrentEngine(context: Context) : DownloadBackend {
                     sessionBase = done
                     sessionStartAt = now
                 }
-                if (now - lastSampleAt >= 2_000L) {
+                if (now - lastSampleAt >= 1_000L) {
                     val split = sampleByLocalIp(handle, ipTransport)
                     val sampleDt = (now - lastSampleAt).coerceAtLeast(1L)
                     // Rate from byte deltas, not per-peer down_speed: those are
-                    // per-connection instants and sum to a different window than
-                    // the combined EMA, which made the rows disagree with it.
-                    wifiSpeed = (split.wifiBytes - lastWifiTotal).coerceAtLeast(0L) * 1000L / sampleDt
-                    cellSpeed = (split.cellBytes - lastCellTotal).coerceAtLeast(0L) * 1000L / sampleDt
+                    // per-connection instants and sum to a different window.
+                    val wifiNow = (split.wifiBytes - lastWifiTotal).coerceAtLeast(0L) * 1000L / sampleDt
+                    val cellNow = (split.cellBytes - lastCellTotal).coerceAtLeast(0L) * 1000L / sampleDt
+                    // Same 65/35 EMA as the combined rate so the rows are not
+                    // spiky peaks the total can never add up to.
+                    wifiSpeed = (wifiSpeed * 65L + wifiNow * 35L) / 100L
+                    cellSpeed = (cellSpeed * 65L + cellNow * 35L) / 100L
                     wifiTotal = split.wifiBytes
                     cellTotal = split.cellBytes
                     lastWifiTotal = split.wifiBytes
                     lastCellTotal = split.cellBytes
                     lastSampleAt = now
+                    // The split sum is authoritative whenever peers report a wire:
+                    // the wanted-bytes EMA runs on a different clock and could show
+                    // a combined speed below one radio's row.
+                    splitActive = wifiTotal > 0L || cellTotal > 0L
+                    if (splitActive) speed = wifiSpeed + cellSpeed
                 }
                 status.name()?.takeIf { it.isNotBlank() }?.let { name ->
                     content = File(saveRoot, name)
