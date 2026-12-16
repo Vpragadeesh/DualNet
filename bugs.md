@@ -334,6 +334,23 @@ first real window. Covered by `SpeedSamplerTest`: resumed baseline reads
 4 MiB/s instead of 200, radios sum to combined, a counter reset never goes
 negative, and a steady 2 MB/s converges to 2000000.
 
+### BUG-27 [S2] SAF folder publish left a half-copied torrent folder behind on failure
+Evidence: code review of `DownloadFolder.publishTree`. Its own comment states
+"every failure below must remove what this attempt created, so a retry never
+inherits a half-folder whose stale children get merged back in", and it funnels
+failures through `rollback()` for exactly that reason.
+Error: two branches bypassed it with a bare `return Outcome.Failed(...)` — the
+missing-parent entry (`couldn't rebuild the folder layout`) and the
+name-collision case (`a folder named X is already in that folder`). Both can fire
+*after* the payload folder and several children were created, and both returned
+without deleting them. A user retrying then found a partial folder already on
+disk, and the next attempt merged into it instead of starting clean. The
+collision branch is reachable from any torrent whose payload contains both a file
+and a directory that sanitise to the same name.
+Fix: both now call `rollback(...)`, matching every other failure path. The
+`Nothing` return type unwinds through the existing handler, so no control flow
+changed — only the cleanup that the invariant already promised.
+
 ## Verification status after the 2026-12-15 second device pass
 
 Closed on device:

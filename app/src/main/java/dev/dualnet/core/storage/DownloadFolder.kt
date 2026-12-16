@@ -305,13 +305,13 @@ object DownloadFolder {
                 val parentTarget = entry.targetPath.substringBeforeLast('/', "")
                 val leaf = entry.targetPath.substringAfterLast('/')
                 val parentId = dirIds[parentTarget]
-                    ?: return Outcome.Failed("couldn't rebuild the folder layout for $name")
+                    ?: rollback("couldn't rebuild the folder layout for $name")
                 val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
                 val child = findChild(resolver, treeUri, parentId, leaf)
                 if (child != null && child.isDirectory != entry.isDirectory) {
                     // Never delete the user's entry to make room for ours.
                     val what = if (child.isDirectory) "folder" else "file"
-                    return Outcome.Failed("a $what named $leaf is already in that folder")
+                    rollback("a $what named $leaf is already in that folder")
                 }
                 if (entry.isDirectory) {
                     val childUri = child?.uri ?: runCatching {
