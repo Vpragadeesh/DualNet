@@ -64,13 +64,34 @@ class StreamGovernorTest {
         val g = governor(maxStreams = 4)
         // Grow to 2.
         g.next(currentStreams = 1, bytes = 100_000L, windowMs = 100L)
-        // Revert (efficiency drop).
+        // Revert (efficiency drop): 2 streams is this path's ceiling.
         g.next(currentStreams = 2, bytes = 100_000L, windowMs = 100L)
-        // Efficiency holds at 1 stream: a healthy path clears the saturated flag
-        // and is allowed to grow again.
+        // Efficiency holds at 1 stream: the saturated flag clears, but the path
+        // stays at 1 instead of immediately re-growing into the level that just
+        // failed (that immediate re-grow was the 2 -> 1 oscillation).
         val s = g.next(currentStreams = 1, bytes = 100_000L, windowMs = 100L)
-        assertEquals(2, s)
+        assertEquals(1, s)
         assertFalse(g.isSaturated())
+    }
+
+    @Test
+    fun `settles at the ceiling instead of re-growing into a saturated level`() {
+        val g = governor(maxStreams = 4)
+        // 1 → 2 (healthy).
+        assertEquals(2, g.next(currentStreams = 1, bytes = 100_000L, windowMs = 100L))
+        // 2 streams at half the per-stream rate: 2 is the real ceiling.
+        assertEquals(1, g.next(currentStreams = 2, bytes = 100_000L, windowMs = 100L))
+        // Healthy at 1 for a short while: no re-grow, so no 2 → 1 oscillation.
+        repeat(3) {
+            assertEquals(1, g.next(currentStreams = 1, bytes = 100_000L, windowMs = 100L))
+        }
+        // Sustained health re-probes one level after REPROBE_WINDOWS windows.
+        val reProbes = (1..10).map { g.next(currentStreams = 1, bytes = 100_000L, windowMs = 100L) }
+        assertTrue("expected one re-probe to 2, got $reProbes", reProbes.contains(2))
+        // The re-probe fails again: the ceiling drops straight back, and the
+        // path does not try 3 while 2 is known bad.
+        assertEquals(1, g.next(currentStreams = 2, bytes = 100_000L, windowMs = 100L))
+        assertTrue(g.isSaturated())
     }
 
     @Test

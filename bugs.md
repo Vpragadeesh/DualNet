@@ -294,6 +294,22 @@ Fix: `StreamGovernor.onRefreshed()` resets the quiet count after the caller
 refreshes that path; `adaptStreams` calls it right after `cancelTransport`.
 Covered by the JVM test `quiet windows accumulate until the path is refreshed`.
 
+### BUG-25 [S2] Stream governor oscillated one stream above the real ceiling
+Evidence: `streams WIFI 2 -> 3` … `streams WIFI 3 -> 2` repeating in logcat
+across both the 5G and the Wi-Fi path, and `streams CELLULAR` doing the same.
+Error: after backing out an extra stream (`saturated = true`, 3 -> 2), the very
+next healthy window took the `efficiency >= 0.95` branch, which cleared
+`saturated` and grew back to 3 — but the `grew` flag is per-window, so the drop
+that proved 3 saturated could never fire again. The path re-entered a known-bad
+level every ~2 s window forever, paying the stall-out on each try.
+Fix: `StreamGovernor` keeps a `ceiling` = highest level not yet proved
+saturated. A revert lowers it; healthy windows stop growing there. After
+`REPROBE_WINDOWS` (10 healthy windows, ~20 s) exactly one level is re-probed in
+case the drop was radio noise, and a failure drops the ceiling straight back.
+Covered by `settles at the ceiling instead of re-growing into a saturated level`
+and the corrected `does not grow while saturated` (the old test asserted the
+re-grow immediately after a revert, i.e. it encoded the bug).
+
 ## Verification status after the 2026-12-15 second device pass
 
 Closed on device:

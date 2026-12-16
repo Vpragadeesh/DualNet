@@ -19,6 +19,17 @@ class StreamGovernor(
     private var stallWindows = 0
 
     /**
+     * Highest stream count that has not yet proved saturated. Growth stops here,
+     * so a path settles at its real ceiling instead of re-growing into a level
+     * that was already shown to hurt (which oscillated one stream above and
+     * dropped back every 2 s window, on a 5G link and a Wi-Fi link alike).
+     */
+    private var ceiling = maxStreams
+
+    /** Consecutive healthy windows at [ceiling]; a long streak re-probes one level. */
+    private var healthyAtCeiling = 0
+
+    /**
      * Next stream count for one network, given what it moved in the last window.
      *
      * @param currentStreams streams allowed during that window
@@ -41,14 +52,31 @@ class StreamGovernor(
         val efficiency = if (lastPerStreamPerMs > 0.0) perStream / lastPerStreamPerMs else 1.0
         val result = when {
             grew && efficiency < 0.85 -> {
-                // The last extra stream cost more than it gained: back it out.
+                // The last extra stream cost more than it gained: back it out and
+                // remember that this level is the ceiling.
                 saturated = true
+                ceiling = maxOf(minStreams, streams - 1)
                 maxOf(minStreams, streams - 1)
             }
             efficiency >= 0.95 -> {
-                // Path is healthy again; clear the saturated flag so growth can resume.
+                // Path is healthy again, but never re-grow past a level that
+                // already proved saturated on the first try.
                 saturated = false
-                if (streams < maxStreams) streams + 1 else streams
+                if (streams < ceiling) {
+                    streams + 1
+                } else {
+                    // Sustained health right at the ceiling: the drop last time
+                    // may have been radio noise, so re-probe one level up.
+                    // Bounded to this one step, so it settles instead of oscillating.
+                    healthyAtCeiling++
+                    if (healthyAtCeiling >= REPROBE_WINDOWS && ceiling < maxStreams) {
+                        healthyAtCeiling = 0
+                        ceiling += 1
+                        streams + 1
+                    } else {
+                        streams
+                    }
+                }
             }
             else -> streams
         }
@@ -68,4 +96,9 @@ class StreamGovernor(
 
     fun isSaturated(): Boolean = saturated
     fun quietWindows(): Int = stallWindows
+
+    companion object {
+        /** Healthy windows at the ceiling before one level is re-probed (~20 s). */
+        private const val REPROBE_WINDOWS = 10
+    }
 }
