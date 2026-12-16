@@ -37,10 +37,10 @@ awkward for the user to open. Fix: publish via MediaStore
 Share button sends the content URI (FileProvider-style grant),
 not just summary text.
 
-### BUG-06 [S2] Single-stream fallback ignores the daily cellular cap
-Chunked path checks cap between blocks; fallback loop counts bytes
-but never breaks at cap. Fix: check cap in fallback loop, stop as
-PAUSED with cap reason (matches chunked semantics).
+### BUG-06 [S2] Single-stream fallback ignores the daily cellular cap — OBSOLETE
+The daily cellular cap was removed entirely (cellular is now uncapped),
+so the chunked and single-stream paths both simply stream. Keeping the
+entry for history only.
 
 ### BUG-07 [S3] Networks tab: two entries both titled "Cellular"
 IMS PDN (rmnet_data3, NO INTERNET) and data PDN (rmnet_data2,
@@ -160,7 +160,7 @@ acquire outcomes logged (`DualNetEngine`).
 - **BUG-05** publish via MediaStore to `Downloads/DualNet` (IS_PENDING pattern,
   app-private rename fallback); Share sends the content URI with grant,
   falling back to summary text.
-- **BUG-06** single-stream fallback now stops at the daily cellular cap (PAUSED).
+- **BUG-06** obsolete: the daily cellular cap was removed, so neither path stops.
 - **BUG-07** no-internet cellular entries titled "Cellular (no internet)".
 - **BUG-08** absent/zero speeds render "0 MB/s" (stats + rows + initial layout).
 - **BUG-09** Settings rows relabelled to downloader facts.

@@ -230,7 +230,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:text="Direct to the origin over Wi-Fi and, only if cellular is allowed above, cellular too. No relay or VPN is involved. Daily cellular cap 1 GB applies."
+                        android:text="Direct to the origin over Wi-Fi and, only if cellular is allowed above, cellular too. No relay or VPN is involved."
                         android:textColor="?attr/dn_text_tertiary"
                         android:textSize="12sp" />
 

@@ -20,9 +20,7 @@ verify + rename publish. Progress via ticker thread snapshots.
 - Streams/network fixed 4 in v1 engine (design adaptive doubling deferred
   to 004 tuning; ceiling argument: memory + server limits on mobile).
 - Block retries: 3/block, backoff 500ms·2^n (cap 5s), Retry-After honored ≤5s.
-- Daily cellular cap 1 GB all-bytes persisted in engine prefs file
-  (`cellular-usage.properties`: date=bytes) — simple, no Room in v1.
-- Hedge/duplicate fetching NOT in v1 engine (design tier-2 deferred);
+  Hedge/duplicate fetching NOT in v1 engine (design tier-2 deferred);
   refresh = block retry on a fresh call, which the retry loop provides.
 
 ## Review Focus

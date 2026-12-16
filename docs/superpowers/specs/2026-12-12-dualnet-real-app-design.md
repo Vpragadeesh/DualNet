@@ -192,10 +192,7 @@ orchestration layered by `download-app`:
   for a stall. Cellular admission is per-start/resume consent (decline
   → download starts Wi-Fi-only; consent does not carry to later runs).
   Hedging/duplication on cellular needs a separate opt-in, default off.
-  Daily cellular cap default 1 GB counting ALL cellular bytes (probes,
-  retries, hedges, duplicates, partial attempts), persisted per day,
-  resetting at local midnight; streams stop at cap (download continues
-  Wi-Fi-only or pauses if no Wi-Fi).
+  Cellular is uncapped: no daily byte limit is tracked or enforced.
 - **Attribution**: every block's bytes credited to the network that
   delivered them (per-network progress survives restart), feeding
   the UI's contribution/segments views.

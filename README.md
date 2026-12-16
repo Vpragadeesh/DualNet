@@ -14,7 +14,7 @@ concepts reimplemented in Kotlin, no code copied.
 - `network-core` (`core.network`): validated-network registry with a
   live snapshot stream, hold/release acquisition, per-network clients.
 - `download-engine` (`engine/`): range negotiation, chunk scheduling,
-  manifest-based pause/resume, daily cellular cap, MediaStore publish
+  manifest-based pause/resume, MediaStore publish
   to `Downloads/DualNet`; adaptive worker budget sized from the CPU count
   (a 1-core device runs 2 streams per network instead of 4).
   Scheduling is adaptive end to end: a `StreamGovernor` grows each

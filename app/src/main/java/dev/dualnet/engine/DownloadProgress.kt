@@ -40,7 +40,6 @@ data class DownloadRequest(
     val destFile: File,
     val allowCellular: Boolean,
     val streamsPerNetwork: Int = 4,
-    val dailyCellularCapBytes: Long = 1_073_741_824L, // 1 GiB default (design decision)
     /**
      * Folder the user picked in Settings, when one is chosen and still granted.
      * Null keeps the MediaStore `Download/DualNet/` behaviour. Staging, resume

@@ -25,9 +25,6 @@ import java.io.RandomAccessFile
 import java.net.URLConnection
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArraySet
@@ -100,9 +97,6 @@ class DownloadEngine(
 
     /** Paths currently being stall-refreshed; their cancellations are not retries. */
     private val stalledTransports = ConcurrentHashMap.newKeySet<Transport>()
-    private val usageLock = Any()
-    private var usageDate: String? = null
-    private var usageBytes: Long = 0L
 
     override fun pause() {
         stopMode = StopMode.PAUSE
@@ -399,10 +393,8 @@ class DownloadEngine(
             }
             !finalManifest.isComplete -> {
                 runCatching { raf.close() }
-                val reason = if (cellularCapReached(request)) "daily cellular cap reached" else "incomplete download"
-                val s = if (reason.contains("cap")) DownloadState.PAUSED else DownloadState.FAILED
-                emit(s, total, finalManifest.completedCount, blocks.size, reason)
-                DownloadResult(s, staging, total, downloaded, reason.takeIf { s == DownloadState.FAILED })
+                emit(DownloadState.FAILED, total, finalManifest.completedCount, blocks.size, "incomplete download")
+                DownloadResult(DownloadState.FAILED, staging, total, downloaded, "incomplete download")
             }
             else -> {
                 val sizeOk = staging.length() == total
@@ -446,9 +438,6 @@ class DownloadEngine(
         val activeCount = active.getValue(transport)
         val streamLimit = limits.getValue(transport)
         while (stopMode == StopMode.NONE && fatal.get() == null) {
-            if (transport == Transport.CELLULAR && cellularCapReached(request)) {
-                return // Wi-Fi workers continue; cellular admission stops at cap.
-            }
             // Only run as many streams as the governor currently allows, so a
             // fast path gets more slots and a saturated one stops piling on.
             if (!tryEnter(activeCount, streamLimit)) {
@@ -481,7 +470,6 @@ class DownloadEngine(
                             val updated = getManifest().withBlockCompleted(block.index)
                             setManifest(updated)
                             saveManifest(manifestPath, updated)
-                            persistUsage()
                         }
                     }
                 } catch (e: StallRefreshException) {
@@ -595,7 +583,6 @@ class DownloadEngine(
                         offset += n
                         written += n
                         sampler.addBytes(held.transport, n.toLong())
-                        if (held.transport == Transport.CELLULAR) addCellularBytes(n.toLong())
                     }
                     if (stopMode != StopMode.NONE) throw IOException("stopped")
                 }
@@ -723,10 +710,6 @@ class DownloadEngine(
                             raf.write(chunk, 0, read)
                             written += read.toLong()
                             sampler.addBytes(held.transport, read.toLong())
-                            if (held.transport == Transport.CELLULAR) {
-                                addCellularBytes(read.toLong())
-                                if (cellularCapReached(request)) break
-                            }
                             if (stopMode != StopMode.NONE) break
                         }
                     }
@@ -742,10 +725,6 @@ class DownloadEngine(
         }
         emitProgress(request, status, total, sampler, 0, 0, error)
         return when {
-            stopMode == StopMode.NONE && held.transport == Transport.CELLULAR && cellularCapReached(request) -> {
-                emitProgress(request, DownloadState.PAUSED, total, sampler, 0, 0, "daily cellular cap reached")
-                DownloadResult(DownloadState.PAUSED, staging, total, written, null)
-            }
             stopMode == StopMode.CANCEL -> DownloadResult(DownloadState.CANCELLED, staging, total, written, "cancelled")
             stopMode == StopMode.PAUSE -> DownloadResult(DownloadState.PAUSED, staging, total, written, null)
             status == DownloadState.FAILED -> DownloadResult(DownloadState.FAILED, staging, total, written, error)
@@ -952,58 +931,6 @@ class DownloadEngine(
         val tmp = File(path.parentFile, path.name + ".tmp")
         tmp.writeText(manifest.serialize())
         tmp.renameTo(path)
-    }
-
-    // ---------- cellular daily cap ----------
-
-    private fun todayKey(): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-
-    private fun usageFile(): File =
-        File(context.getExternalFilesDir(null), "engine/cellular-usage.properties")
-
-    private fun loadUsageIfNeeded() {
-        synchronized(usageLock) {
-            val today = todayKey()
-            if (usageDate == today) return
-            var loaded = 0L
-            val f = usageFile()
-            if (f.exists()) {
-                var fileDate: String? = null
-                for (line in f.readLines()) {
-                    val parts = line.split("=", limit = 2)
-                    if (parts.size != 2) continue
-                    if (parts[0] == "date") fileDate = parts[1]
-                    if (parts[0] == "bytes") loaded = parts[1].toLongOrNull() ?: 0L
-                }
-                if (fileDate != today) loaded = 0L
-            }
-            usageDate = today
-            usageBytes = loaded
-        }
-    }
-
-    private fun addCellularBytes(n: Long) {
-        synchronized(usageLock) {
-            loadUsageIfNeeded()
-            usageBytes += n
-        }
-    }
-
-    private fun persistUsage() {
-        synchronized(usageLock) {
-            loadUsageIfNeeded()
-            runCatching {
-                val f = usageFile()
-                f.parentFile?.mkdirs()
-                f.writeText("date=$usageDate\nbytes=$usageBytes\n")
-            }
-        }
-    }
-
-    private fun cellularCapReached(request: DownloadRequest): Boolean {
-        loadUsageIfNeeded()
-        return synchronized(usageLock) { usageBytes >= request.dailyCellularCapBytes }
     }
 
     // ---------- misc ----------
