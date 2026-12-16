@@ -236,9 +236,9 @@ class TorrentEngine(context: Context) : DownloadBackend {
                 speed = (speed * 65L + instant * 35L) / 100L // same EMA as the HTTP engine
                 lastBytes = done
                 lastAt = now
-                if (sessionBase < 0L && done > 0L) {
-                    // First sample that counts bytes: everything on disk now was
-                    // checked from an earlier run or the file-existence pass.
+                if (sessionBase < 0L && status.state() == TorrentStatus.State.DOWNLOADING) {
+                    // Baseline at the first real downloading poll: hash-checking
+                    // grows done from disk verification and would inflate the avg.
                     sessionBase = done
                     sessionStartAt = now
                 }
