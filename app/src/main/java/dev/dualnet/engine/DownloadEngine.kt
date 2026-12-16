@@ -966,6 +966,11 @@ class DownloadEngine(
 
         fun seedResumed(bytes: Long) {
             resumedBase.set(bytes)
+            // Baseline the combined delta too: with lastTotal left at 0 the first
+            // sample of a resumed run reads every resumed byte as new traffic and
+            // the hero flashes a phantom hundreds-of-MB/s rate. Per-transport
+            // speeds are already safe (lastByTransport defaults to the live value).
+            lastTotal = bytes
         }
 
         fun addBytes(transport: Transport, n: Long) {

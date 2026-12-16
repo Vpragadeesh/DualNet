@@ -310,6 +310,21 @@ Covered by `settles at the ceiling instead of re-growing into a saturated level`
 and the corrected `does not grow while saturated` (the old test asserted the
 re-grow immediately after a revert, i.e. it encoded the bug).
 
+### BUG-26 [S2] Hero flashed a phantom combined speed on the first sample of a resumed run
+Evidence: BUG-15 tried to fix the completion average (777.8 MB/s after a resume)
+by switching to session bytes, but the `snapshot()` combined speed has the same
+flaw on every poll, not just at completion.
+Error: `ProgressSampler.lastTotal` started at 0 while `seedResumed(bytes)` put the
+resumed byte count into `resumedBase`. The first `snapshot()` therefore computed
+`totalNow - lastTotal` = every resumed byte, divided by one ~500 ms window, and
+fed that into the EMA. A run resuming 100 MB showed ~200 MB/s for the first
+samples of the run. Per-transport speeds were already immune because
+`lastByTransport` defaults to the live per-transport value (`?: value` gives a
+zero delta); only the combined figure lacked that baseline.
+Fix: `seedResumed()` also sets `lastTotal = bytes`, so the combined delta starts
+at zero like every per-transport delta. Applied in
+`DownloadEngine.ProgressSampler`.
+
 ## Verification status after the 2026-12-15 second device pass
 
 Closed on device:
