@@ -1,10 +1,8 @@
 package dev.dualnet.engine
 
-import android.app.usage.NetworkStats
-import android.app.usage.NetworkStatsManager
 import android.content.Context
 import android.net.ConnectivityManager
-import android.os.Process
+import android.net.NetworkCapabilities
 import android.os.SystemClock
 import android.util.Log
 import com.frostwire.jlibtorrent.SessionManager
@@ -12,6 +10,7 @@ import com.frostwire.jlibtorrent.SettingsPack
 import com.frostwire.jlibtorrent.Sha1Hash
 import com.frostwire.jlibtorrent.TorrentHandle
 import com.frostwire.jlibtorrent.TorrentStatus
+import com.frostwire.jlibtorrent.swig.peer_info_vector
 import com.frostwire.jlibtorrent.swig.settings_pack
 import com.frostwire.jlibtorrent.swig.torrent_flags_t
 import dev.dualnet.core.network.HeldNetwork
@@ -32,9 +31,9 @@ private enum class TorrentStopMode { NONE, PAUSE, CANCEL }
  * pin native sockets per-network the way desktop SO_BINDTODEVICE does, so
  * libtorrent outgoing sockets are bound to each held network's local IPs
  * (`outgoing_interfaces`) and both radios are held open for the download.
- * The Wi-Fi/cellular split shown in the UI is estimated from per-UID
- * netstats deltas (libtorrent reports no per-interface bytes); totals stay
- * exact. Files land in the app's Downloads folder exactly as the torrent
+ * The Wi-Fi/cellular split shown in the UI sums per-peer bytes by the
+ * local endpoint each connection arrived on (Plexo's per-wire accounting);
+ * totals stay exact. Files land in the app's Downloads folder exactly as the torrent
  * lays them out (a torrent may hold many files), so the single-file
  * MediaStore publish of the HTTP path is not used.
  *
@@ -89,7 +88,6 @@ class TorrentEngine(context: Context) : DownloadBackend {
             ?: return fail(request, "magnet link has no btih info hash")
 
         val startedAt = SystemClock.elapsedRealtime()
-        val startWallMs = System.currentTimeMillis()
         emit(request, DownloadState.PROBING, -1L, 0L, 0L, startedAt)
 
         val registry = NetworkRegistry(appContext)
@@ -99,15 +97,37 @@ class TorrentEngine(context: Context) : DownloadBackend {
             // libtorrent's outgoing sockets to its local IPs, so peers spread
             // across radios instead of only the OS default route.
             val outgoingIps = mutableListOf<String>()
+            val ipTransport = mutableMapOf<String, Transport>()
             val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            // Diagnostics for the acquisition decision (BUG: Wi-Fi not acquired while validated).
+            runCatching {
+                cm.allNetworks.forEach { n ->
+                    val caps = cm.getNetworkCapabilities(n)
+                    val lp = cm.getLinkProperties(n)
+                    Log.i(
+                        TAG,
+                        "bonding: net=$n iface=${lp?.interfaceName} " +
+                            "INTERNET=${caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)} " +
+                            "VALIDATED=${caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)}",
+                    )
+                }
+            }
             val transports = mutableListOf(Transport.WIFI)
             if (request.allowCellular) transports += Transport.CELLULAR
             for (transport in transports) {
-                val h = runBlocking { registry.awaitConnected(transport, 5_000) } ?: continue
+                val h = runBlocking { registry.awaitConnected(transport, 5_000) }
+                if (h == null) {
+                    Log.w(TAG, "bonding: $transport not acquired")
+                    continue
+                }
                 held += h
-                cm.getLinkProperties(h.network)?.linkAddresses?.forEach { addr ->
-                    val a = addr.address
-                    if (a is Inet4Address) a.hostAddress?.let(outgoingIps::add)
+                val ips = cm.getLinkProperties(h.network)?.linkAddresses?.mapNotNull { addr ->
+                    (addr.address as? Inet4Address)?.hostAddress
+                }.orEmpty()
+                Log.i(TAG, "bonding: $transport held iface=${cm.getLinkProperties(h.network)?.interfaceName} ips=$ips")
+                ips.forEach { ip ->
+                    outgoingIps += ip
+                    ipTransport[ip] = transport
                 }
             }
             Log.i(TAG, "bonding held=${held.size} outgoingIps=${outgoingIps.size} allowCellular=${request.allowCellular}")
@@ -138,7 +158,7 @@ class TorrentEngine(context: Context) : DownloadBackend {
                 "magnet added infohash=$infoHashHex saveRoot=$saveRoot " +
                     "dht=${session.isDhtRunning()} err=${discovery.exceptionOrNull()?.message}",
             )
-            pollSwarm(request, saveRoot, Sha1Hash(infoHashHex), startedAt, startWallMs)
+            pollSwarm(request, saveRoot, Sha1Hash(infoHashHex), startedAt, ipTransport)
         } catch (e: Exception) {
             val reason = e.message ?: e.javaClass.simpleName
             Log.e(TAG, "torrent failed: $reason", e)
@@ -157,7 +177,7 @@ class TorrentEngine(context: Context) : DownloadBackend {
         saveRoot: File,
         hash: Sha1Hash,
         startedAt: Long,
-        startWallMs: Long,
+        ipTransport: Map<String, Transport>,
     ): DownloadResult {
         var total = -1L
         var done = 0L
@@ -166,14 +186,18 @@ class TorrentEngine(context: Context) : DownloadBackend {
         var lastAt = startedAt
         var lastLoggedAt = startedAt
         var content: File = request.destFile
-        // Per-radio attribution estimate from per-UID netstats (see class doc).
+        // Per-radio split from per-peer local endpoints (see class doc).
         var wifiTotal = 0L
         var cellTotal = 0L
         var wifiSpeed = 0L
         var cellSpeed = 0L
+        var lastSampleAt = startedAt
         var lastWifiTotal = 0L
         var lastCellTotal = 0L
-        var lastSampleAt = startedAt
+        // Bytes already on disk when this run started (resumed pieces) are not
+        // part of this session's transfer, so the average excludes them.
+        var sessionBase = -1L
+        var sessionStartAt = 0L
 
         while (true) {
             when (stopMode.get()) {
@@ -212,21 +236,24 @@ class TorrentEngine(context: Context) : DownloadBackend {
                 speed = (speed * 65L + instant * 35L) / 100L // same EMA as the HTTP engine
                 lastBytes = done
                 lastAt = now
+                if (sessionBase < 0L && done > 0L) {
+                    // First sample that counts bytes: everything on disk now was
+                    // checked from an earlier run or the file-existence pass.
+                    sessionBase = done
+                    sessionStartAt = now
+                }
                 if (now - lastSampleAt >= 2_000L) {
-                    val dt = (now - lastSampleAt).coerceAtLeast(1L)
-                    val endWall = System.currentTimeMillis()
-                    val newWifi = queryUidRx(ConnectivityManager.TYPE_WIFI, startWallMs, endWall)
-                    val newCell = if (request.allowCellular) {
-                        queryUidRx(ConnectivityManager.TYPE_MOBILE, startWallMs, endWall)
-                    } else {
-                        0L
-                    }
-                    wifiSpeed = (wifiSpeed * 65L + ((newWifi - lastWifiTotal).coerceAtLeast(0L) * 1000L / dt) * 35L) / 100L
-                    cellSpeed = (cellSpeed * 65L + ((newCell - lastCellTotal).coerceAtLeast(0L) * 1000L / dt) * 35L) / 100L
-                    wifiTotal = newWifi
-                    cellTotal = newCell
-                    lastWifiTotal = newWifi
-                    lastCellTotal = newCell
+                    val split = sampleByLocalIp(handle, ipTransport)
+                    val sampleDt = (now - lastSampleAt).coerceAtLeast(1L)
+                    // Rate from byte deltas, not per-peer down_speed: those are
+                    // per-connection instants and sum to a different window than
+                    // the combined EMA, which made the rows disagree with it.
+                    wifiSpeed = (split.wifiBytes - lastWifiTotal).coerceAtLeast(0L) * 1000L / sampleDt
+                    cellSpeed = (split.cellBytes - lastCellTotal).coerceAtLeast(0L) * 1000L / sampleDt
+                    wifiTotal = split.wifiBytes
+                    cellTotal = split.cellBytes
+                    lastWifiTotal = split.wifiBytes
+                    lastCellTotal = split.cellBytes
                     lastSampleAt = now
                 }
                 status.name()?.takeIf { it.isNotBlank() }?.let { name ->
@@ -236,19 +263,30 @@ class TorrentEngine(context: Context) : DownloadBackend {
 
                 if (status.isFinished() || status.state() == TorrentStatus.State.SEEDING) {
                     runCatching { handle?.pause() } // stop seeding: DualNet only downloads
-                    emit(request, DownloadState.COMPLETE, total, done, speed, startedAt, wifiBytes = wifiTotal, cellBytes = cellTotal, wifiSpeed = wifiSpeed, cellSpeed = cellSpeed)
+                    emit(
+                        request, DownloadState.COMPLETE, total, done, speed, startedAt,
+                        wifiBytes = wifiTotal, cellBytes = cellTotal,
+                        wifiSpeed = wifiSpeed, cellSpeed = cellSpeed,
+                        sessionBase = sessionBase.coerceAtLeast(0L), sessionStartAt = sessionStartAt,
+                    )
                     Log.i(TAG, "finished $done/$total into $content")
                     return DownloadResult(DownloadState.COMPLETE, content, total, done)
                 }
                 val state = if (status.hasMetadata()) DownloadState.DOWNLOADING else DownloadState.PROBING
-                emit(request, state, total, done, speed, startedAt, wifiBytes = wifiTotal, cellBytes = cellTotal, wifiSpeed = wifiSpeed, cellSpeed = cellSpeed)
+                emit(
+                    request, state, total, done, speed, startedAt,
+                    wifiBytes = wifiTotal, cellBytes = cellTotal,
+                    wifiSpeed = wifiSpeed, cellSpeed = cellSpeed,
+                    sessionBase = sessionBase.coerceAtLeast(0L), sessionStartAt = sessionStartAt,
+                )
                 if (now - lastLoggedAt >= 10_000L) {
                     lastLoggedAt = now
                     Log.i(
                         TAG,
                         "state=${status.state()} metadata=${status.hasMetadata()} " +
                             "peers=${status.numPeers()} seeds=${status.numSeeds()} " +
-                            "dht=${session.dhtNodes()} done=$done/$total",
+                            "dht=${session.dhtNodes()} done=$done/$total " +
+                            "splitWifi=$wifiTotal splitCell=$cellTotal peersIps=${ipTransport.size}",
                     )
                 }
             } else {
@@ -258,18 +296,24 @@ class TorrentEngine(context: Context) : DownloadBackend {
         }
     }
 
-    /** Own-UID received bytes for one transport since [startWallMs]; 0 when netstats refuses. */
-    private fun queryUidRx(networkType: Int, startWallMs: Long, endWallMs: Long): Long = runCatching {
-        val nsm = appContext.getSystemService(NetworkStatsManager::class.java) ?: return 0L
-        val stats = nsm.queryDetailsForUid(networkType, null, startWallMs, endWallMs, Process.myUid())
-            ?: return 0L
-        stats.use {
-            val bucket = NetworkStats.Bucket()
-            var total = 0L
-            while (it.getNextBucket(bucket)) total += bucket.rxBytes
-            total
+    /**
+     * Read peer facts from libtorrent and attribute them to radios — the same
+     * accounting Plexo does per wire (pure split lives in [PeerAttribution]).
+     */
+    private fun sampleByLocalIp(handle: TorrentHandle?, ipTransport: Map<String, Transport>): PeerAttribution.Split {
+        val peers = peer_info_vector()
+        runCatching { handle?.swig()?.get_peer_info(peers) }
+        val facts = ArrayList<PeerAttribution.Peer>(peers.size)
+        for (i in 0 until peers.size) {
+            val peer = peers[i]
+            facts += PeerAttribution.Peer(
+                localIp = runCatching { peer.local_endpoint().address().to_string() }.getOrNull(),
+                totalDownload = peer.total_download,
+                downSpeed = peer.payload_down_speed.toLong(),
+            )
         }
-    }.getOrDefault(0L)
+        return PeerAttribution.split(facts, ipTransport)
+    }
 
     private fun emit(
         request: DownloadRequest,
@@ -283,8 +327,17 @@ class TorrentEngine(context: Context) : DownloadBackend {
         cellBytes: Long = 0L,
         wifiSpeed: Long = 0L,
         cellSpeed: Long = 0L,
+        // Pieces on disk from an earlier run are not this session's transfer.
+        sessionBase: Long = 0L,
+        sessionStartAt: Long = 0L,
     ) {
         val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+        val sessionBytes = (done - sessionBase).coerceAtLeast(0L)
+        val transferElapsedMs = if (sessionStartAt > 0L) {
+            (SystemClock.elapsedRealtime() - sessionStartAt).coerceAtLeast(0L)
+        } else {
+            elapsed
+        }
         val hasSplit = wifiBytes > 0L || cellBytes > 0L
         runCatching {
             request.onProgress(
@@ -292,7 +345,7 @@ class TorrentEngine(context: Context) : DownloadBackend {
                     state = state,
                     totalBytes = total,
                     downloadedBytes = done,
-                    // Per-radio split estimated from per-UID netstats (see class doc).
+                    // Per-radio split from per-peer local endpoints (see class doc).
                     bytesByTransport = if (hasSplit) {
                         mapOf(Transport.WIFI to wifiBytes, Transport.CELLULAR to cellBytes)
                     } else {
@@ -307,8 +360,8 @@ class TorrentEngine(context: Context) : DownloadBackend {
                     completedBlocks = 0,
                     totalBlocks = 0,
                     elapsedMs = elapsed,
-                    transferElapsedMs = elapsed,
-                    sessionBytes = done,
+                    transferElapsedMs = transferElapsedMs,
+                    sessionBytes = sessionBytes,
                     error = error,
                 ),
             )

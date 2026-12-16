@@ -495,7 +495,7 @@ class MainActivity : Activity() {
         }
 
         val heroBps = if (p.state == DownloadState.COMPLETE && p.transferElapsedMs > 0 && p.sessionBytes > 0) {
-            p.sessionBytes * 8_000L / p.transferElapsedMs // session transfer average (BUG-04/15)
+            p.sessionBytes * 1_000L / p.transferElapsedMs // session transfer average (BUG-04/15), bytes/s
         } else {
             p.combinedSpeedBps
         }
@@ -510,9 +510,9 @@ class MainActivity : Activity() {
         statWifiText.text = if (wifiSpeed > 0) SpeedFormat.format(wifiSpeed) else SpeedFormat.format(0)
         statCellText.text = if (cellSpeed > 0) SpeedFormat.format(cellSpeed) else SpeedFormat.format(0)
         statCombinedText.text = if (heroBps > 0) SpeedFormat.format(heroBps) else SpeedFormat.format(0)
-        // Swarm traffic is not attributable to a radio, so a torrent shows
-        // bytes with no per-transport split.
-        val isTorrent = wifiBytes == 0L && cellBytes == 0L && p.downloadedBytes > 0
+        // Torrents report no chunk blocks, so that is the swarm discriminator;
+        // the per-radio split is present now and must not flip this back to HTTP.
+        val isTorrent = p.totalBlocks == 0 && p.downloadedBytes > 0
         ratioPill.text = when {
             isTorrent -> "BITTORRENT SWARM"
             wifiBytes > 0 && cellBytes > 0 -> "2 NETWORKS LIVE"
@@ -535,7 +535,7 @@ class MainActivity : Activity() {
 
         val totalLabel = if (p.totalBytes > 0) " of ${fmtMB(p.totalBytes)}" else ""
         val avgPart = if (p.transferElapsedMs > 0 && p.sessionBytes > 0) {
-            " · avg ${SpeedFormat.format(p.sessionBytes * 8_000L / p.transferElapsedMs)}"
+            " · avg ${SpeedFormat.format(p.sessionBytes * 1_000L / p.transferElapsedMs)}"
         } else {
             ""
         }
