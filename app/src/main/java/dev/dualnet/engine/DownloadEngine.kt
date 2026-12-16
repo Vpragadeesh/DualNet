@@ -127,7 +127,7 @@ class DownloadEngine(
         stopMode = StopMode.NONE
         val staging = stagingFile(request.destFile)
         request.destFile.parentFile?.mkdirs()
-        val sampler = ProgressSampler(request)
+        val sampler = ProgressSampler()
         fun emit(state: DownloadState, total: Long, blocksDone: Int, blocksTotal: Int, error: String? = null) {
             runCatching {
                 request.onProgress(
@@ -954,23 +954,20 @@ class DownloadEngine(
     private fun transportHandle(held: HeldTransport): Long = held.held.network.handleId()
 
     /** Thread-safe byte counters + 2 Hz speed sampling. */
-    private inner class ProgressSampler(private val request: DownloadRequest) {
+    private inner class ProgressSampler {
         private val startedAtMs = SystemClock.elapsedRealtime()
         private val transferStartedAtMs = AtomicLong(0L)
         private val byTransport = ConcurrentHashMap<Transport, AtomicLong>()
         private val resumedBase = AtomicLong(0L)
         private val sampleLock = Any()
-        private var lastAtMs = SystemClock.elapsedRealtime()
-        private var lastByTransport: Map<Transport, Long> = emptyMap()
-        private var lastTotal = 0L
+        private val speeds = SpeedSampler()
 
         fun seedResumed(bytes: Long) {
             resumedBase.set(bytes)
             // Baseline the combined delta too: with lastTotal left at 0 the first
             // sample of a resumed run reads every resumed byte as new traffic and
-            // the hero flashes a phantom hundreds-of-MB/s rate. Per-transport
-            // speeds are already safe (lastByTransport defaults to the live value).
-            lastTotal = bytes
+            // the hero flashes a phantom hundreds-of-MB/s rate.
+            speeds.seedResumed(bytes)
         }
 
         fun addBytes(transport: Transport, n: Long) {
@@ -983,9 +980,6 @@ class DownloadEngine(
 
         fun totalBytes(): Long = resumedBase.get() + byTransport.values.sumOf { it.get() }
 
-        private var smoothedCombined: Long = 0L
-        private val smoothedByTransport = mutableMapOf<Transport, Long>()
-
         fun snapshot(
             state: DownloadState,
             total: Long,
@@ -996,36 +990,14 @@ class DownloadEngine(
             val now = SystemClock.elapsedRealtime()
             val current = byTransport.mapValues { it.value.get() }
             val totalNow = totalBytes()
-            var speeds: Map<Transport, Long> = emptyMap()
-            var combined = 0L
-            synchronized(sampleLock) {
-                val dt = (now - lastAtMs).coerceAtLeast(1L)
-                // EMA smoothing (alpha 0.35): raw 500 ms deltas swing wildly with
-                // radio rate adaptation and chunk bursts; display must be stable.
-                val instant = current.mapValues { (transport, value) ->
-                    val prev = lastByTransport[transport] ?: value
-                    ((value - prev).coerceAtLeast(0L) * 1000L / dt)
-                }
-                speeds = instant.mapValues { (transport, value) ->
-                    val prevSmoothed = smoothedByTransport[transport] ?: value
-                    val smoothed = (prevSmoothed * 0.65 + value * 0.35).toLong()
-                    smoothedByTransport[transport] = smoothed
-                    smoothed
-                }
-                val instantCombined = ((totalNow - lastTotal).coerceAtLeast(0L) * 1000L / dt)
-                combined = (smoothedCombined * 0.65 + instantCombined * 0.35).toLong()
-                smoothedCombined = combined
-                lastAtMs = now
-                lastByTransport = current
-                lastTotal = totalNow
-            }
+            val sampled = synchronized(sampleLock) { speeds.sample(now, current, totalNow) }
             return DownloadProgress(
                 state = state,
                 totalBytes = total,
                 downloadedBytes = totalNow,
                 bytesByTransport = current,
-                speedBpsByTransport = speeds,
-                combinedSpeedBps = combined,
+                speedBpsByTransport = sampled.byTransport,
+                combinedSpeedBps = sampled.combined,
                 completedBlocks = doneBlocks,
                 totalBlocks = totalBlocks,
                 elapsedMs = (now - startedAtMs).coerceAtLeast(0L),

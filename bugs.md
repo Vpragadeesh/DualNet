@@ -324,6 +324,15 @@ zero delta); only the combined figure lacked that baseline.
 Fix: `seedResumed()` also sets `lastTotal = bytes`, so the combined delta starts
 at zero like every per-transport delta. Applied in
 `DownloadEngine.ProgressSampler`.
+Follow-up: the speed math moved out of the Android-bound inner class into
+`engine/SpeedSampler.kt` (pure, caller supplies the clock) precisely so this is
+provable without a phone. Writing the tests exposed a second asymmetry: the
+combined EMA was damped to alpha on its first real window while the per-radio
+EMAs were primed to their instant value, so `combined != sum(radios)` on that
+sample — the figure the whole feature exists to show. Both now prime on the
+first real window. Covered by `SpeedSamplerTest`: resumed baseline reads
+4 MiB/s instead of 200, radios sum to combined, a counter reset never goes
+negative, and a steady 2 MB/s converges to 2000000.
 
 ## Verification status after the 2026-12-15 second device pass
 
