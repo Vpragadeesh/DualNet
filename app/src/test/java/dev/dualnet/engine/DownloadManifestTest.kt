@@ -16,9 +16,20 @@ class DownloadManifestTest {
     )
 
     @Test
-    fun `round trips through serialize and parse`() {
-        val m = sample()
+    fun `round trips through serialize and parse including lastModified and legacy format`() {
+        val m = sample().copy(lastModified = "Wed, 21 Oct 2026 07:28:00 GMT")
         assertEquals(m, DownloadManifest.parse(m.serialize()))
+
+        // Legacy manifests without lastModified still parse cleanly.
+        val legacy = """
+            dualnet-manifest-v1
+            url=https://proof.ovh.net/files/10Mb.dat
+            total=10485760
+            etag="abc123"
+            blockSize=1048576
+            completed=1110000000
+        """.trimIndent()
+        assertEquals(sample(), DownloadManifest.parse(legacy))
     }
 
     @Test

@@ -1,10 +1,15 @@
 package dev.dualnet.core.storage
 
 import android.content.ContentResolver
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import java.io.File
 import java.io.IOException
 
@@ -25,7 +30,7 @@ object DownloadFolder {
     const val PREFS = "dualnet_settings"
     private const val KEY_TREE_URI = "dest_tree_uri"
     private const val KEY_LABEL = "dest_label"
-    private const val BUFFER_BYTES = 8 * 1024
+    private const val BUFFER_BYTES = 256 * 1024
 
     /** Sibling names used to stage a replacement without truncating the original. */
     private const val TEMP_SUFFIX = "dualnet-part"
@@ -353,6 +358,141 @@ object DownloadFolder {
         } ?: throw IOException("the chosen folder refused a write")
     }
 
+    sealed interface PublicOutcome {
+        data class Published(val uri: Uri?, val isDirectory: Boolean) : PublicOutcome
+        data object Failed : PublicOutcome
+    }
+
+    /**
+     * Publish a single file or directory payload into public `Downloads/DualNet/`
+     * via MediaStore on API 29+. Deletes [source] only after all writes succeed.
+     */
+    fun publishToPublicDownloads(
+        context: Context,
+        source: File,
+        targetName: String,
+    ): PublicOutcome {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return PublicOutcome.Failed
+        if (!source.exists()) return PublicOutcome.Failed
+        val resolver = context.contentResolver
+        val baseRel = Environment.DIRECTORY_DOWNLOADS + "/DualNet/"
+        val safeTarget = sanitizeName(targetName)
+        if (!source.isDirectory) {
+            val (uri, _) = publishOneToMediaStore(
+                resolver = resolver,
+                packageName = context.packageName,
+                source = source,
+                targetName = safeTarget,
+                relativePath = baseRel,
+            ) ?: return PublicOutcome.Failed
+            source.delete()
+            return PublicOutcome.Published(uri, isDirectory = false)
+        }
+        val createdNew = mutableListOf<Uri>()
+        return try {
+            val entries = walkEntries(source)
+            if (targetCollisions(entries).isNotEmpty()) return PublicOutcome.Failed
+            val files = entries.filter { !it.isDirectory }
+            if (files.isEmpty()) return PublicOutcome.Failed
+            for (entry in files) {
+                val subDir = entry.targetPath.substringBeforeLast('/', "").let {
+                    if (it.isEmpty()) "$safeTarget/" else "$safeTarget/$it/"
+                }
+                val entryName = entry.targetPath.substringAfterLast('/')
+                val sourceFile = File(source, entry.sourcePath.replace('/', File.separatorChar))
+                val (uri, isNew) = publishOneToMediaStore(
+                    resolver = resolver,
+                    packageName = context.packageName,
+                    source = sourceFile,
+                    targetName = entryName,
+                    relativePath = baseRel + subDir,
+                ) ?: throw IOException("couldn't publish ${entry.targetPath} to Downloads")
+                if (isNew) createdNew += uri
+            }
+            runCatching { source.deleteRecursively() }
+            PublicOutcome.Published(null, isDirectory = true)
+        } catch (_: Exception) {
+            for (uri in createdNew.asReversed()) runCatching { resolver.delete(uri, null, null) }
+            PublicOutcome.Failed
+        }
+    }
+
+    private fun publishOneToMediaStore(
+        resolver: ContentResolver,
+        packageName: String,
+        source: File,
+        targetName: String,
+        relativePath: String,
+    ): Pair<Uri, Boolean>? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return try {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, targetName)
+                put(MediaStore.Downloads.MIME_TYPE, mimeFor(targetName))
+                put(MediaStore.Downloads.RELATIVE_PATH, relativePath)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val ownedExisting = findOwnedDownloads(resolver, packageName, targetName, relativePath)
+            for (existing in ownedExisting) {
+                val ok = runCatching {
+                    resolver.update(existing, values, null, null)
+                    resolver.openOutputStream(existing, "wt")?.use { out ->
+                        source.inputStream().use { input -> input.copyTo(out, BUFFER_BYTES) }
+                    } != null
+                }.getOrDefault(false)
+                if (ok) {
+                    val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+                    runCatching { resolver.update(existing, done, null, null) }
+                    return existing to false
+                }
+            }
+            val uri = resolver.insert(collection, values) ?: return null
+            val copied = runCatching {
+                resolver.openOutputStream(uri, "wt")?.use { out ->
+                    source.inputStream().use { input -> input.copyTo(out, BUFFER_BYTES) }
+                }
+            }.getOrNull()
+            if (copied == null) {
+                runCatching { resolver.delete(uri, null, null) }
+                return null
+            }
+            val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+            resolver.update(uri, done, null, null)
+            uri to true
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun findOwnedDownloads(
+        resolver: ContentResolver,
+        packageName: String,
+        name: String,
+        relativePath: String,
+    ): List<Uri> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return emptyList()
+        return runCatching {
+            val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val selection = "${MediaStore.Downloads.DISPLAY_NAME}=? AND ${MediaStore.Downloads.RELATIVE_PATH}=?"
+            val rows = mutableListOf<Pair<Long, String?>>()
+            resolver.query(
+                collection,
+                arrayOf(MediaStore.Downloads._ID, MediaStore.MediaColumns.OWNER_PACKAGE_NAME),
+                selection,
+                arrayOf(name, relativePath),
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    rows += cursor.getLong(0) to cursor.getString(1)
+                }
+            }
+            prioritizeMediaStoreIds(rows, packageName).map { id ->
+                ContentUris.withAppendedId(collection, id)
+            }
+        }.getOrDefault(emptyList())
+    }
+
     private class Child(val uri: Uri, val mimeType: String) {
         val isDirectory: Boolean get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
     }
@@ -400,6 +540,23 @@ fun labelForDocumentId(documentId: String): String {
     return path.ifEmpty { "Chosen folder" }
 }
 
+/**
+ * Select MediaStore candidate IDs owned by [packageName] (so re-downloads update
+ * our own row rather than tripping over unowned legacy rows and minting "(1)" copies).
+ */
+internal fun prioritizeMediaStoreIds(
+    candidates: List<Pair<Long, String?>>,
+    packageName: String,
+): List<Long> = candidates.filter { (_, owner) -> owner == packageName }.map { (id, _) -> id }
+
 /** MIME for a document we are about to create; providers want a type, not a guess free-for-all. */
-fun mimeFor(name: String): String =
-    java.net.URLConnection.guessContentTypeFromName(name) ?: "application/octet-stream"
+fun mimeFor(name: String): String {
+    val ext = name.substringAfterLast('.', "").lowercase(java.util.Locale.US)
+    if (ext.isNotEmpty()) {
+        runCatching { android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?.let { return it }
+    }
+    return java.net.URLConnection.guessContentTypeFromName(name) ?: "application/octet-stream"
+}

@@ -21,6 +21,8 @@ data class DownloadProgress(
     /** Bytes transferred in THIS session (excludes resumed bytes); completion averages must use this. */
     val sessionBytes: Long = 0L,
     val error: String? = null,
+    /** Resolved filename (from Content-Disposition or torrent metadata) when known. */
+    val fileName: String? = null,
 )
 
 data class DownloadResult(

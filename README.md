@@ -24,21 +24,21 @@ concepts reimplemented in Kotlin, no code copied.
   (its in-flight calls are cancelled and its blocks requeued, without
   burning retry attempts); and when the queue drains, an idle path hedges
   the last in-flight blocks (duplicate fetch, first finisher wins).
-- `torrent-engine` (`engine/TorrentEngine.kt`): `magnet:` links via
-  jlibtorrent/libtorrent 2.x — swarm downloads with pause/resume, DHT/LSD
-  peer discovery and HTTP-tracker fallback. BitTorrent is already parallel
-  across peers, so Wi-Fi + cellular bonding applies to direct links only;
-  torrents land as the torrent lays them out (may be many files).
+- `torrent-engine` (`engine/TorrentEngine.kt`): `magnet:` and `.torrent` links
+  via jlibtorrent/libtorrent 2.x — swarm downloads with pause/resume, DHT/LSD
+  peer discovery, HTTP-tracker fallback, `outgoing_interfaces` bound across
+  held radios with `CumulativeSplit` per-radio progress attribution, and
+  publishing to the selected SAF folder or `Downloads/DualNet/`.
 - `download-app` (this app): Plexo-style mobile UI (combine hero,
   per-network rows, Networks/Settings tabs) backed by a `dataSync`
   foreground service (`DownloadService`).
 
-Paste a direct link or a `magnet:` link, optionally allow cellular, tap
-**Start download**. Links can also be shared into DualNet from a browser.
-Completed direct downloads land in the public `Downloads/DualNet` folder
-and can be shared from the app; torrents land in the app's Downloads folder
-as the torrent lays them out. Specs/plans live in `specs/` (001 is retained
-as historical verification record of the measurement phase).
+Paste a direct link, a `magnet:` link, or a `.torrent` URL, optionally allow
+cellular, tap **Start download**. Links can also be shared into DualNet from a
+browser. Completed downloads land in your chosen folder or the public
+`Downloads/DualNet` folder and can be shared from the app. Specs/plans live in
+`specs/` (001 is retained as historical verification record of the measurement
+phase).
 
 ## Build & run (wired adb)
 

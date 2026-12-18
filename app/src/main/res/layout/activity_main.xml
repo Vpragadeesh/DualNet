@@ -249,7 +249,7 @@
                             android:fontFamily="sans-serif-medium"
                             android:minHeight="52dp"
                             android:minWidth="0dp"
-                            android:text="Cancel"
+                            android:text="Pause"
                             android:textAllCaps="false"
                             android:textColor="?attr/dn_danger_text"
                             android:textSize="15sp" />
@@ -319,7 +319,7 @@
                             android:id="@+id/totalSpeedText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="—"
+                            android:text="0"
                             android:textColor="?attr/dn_text_primary"
                             android:textSize="44sp"
                             android:textStyle="bold" />
@@ -610,20 +610,15 @@
                         android:layout_height="wrap_content"
                         android:text="RUN LOG" />
 
-                    <ScrollView
+                    <TextView
+                        android:id="@+id/logText"
                         android:layout_width="match_parent"
-                        android:layout_height="140dp"
-                        android:layout_marginTop="8dp">
-
-                        <TextView
-                            android:id="@+id/logText"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="monospace"
-                            android:lineSpacingExtra="2dp"
-                            android:textColor="?attr/dn_text_secondary"
-                            android:textSize="11sp" />
-                    </ScrollView>
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:fontFamily="monospace"
+                        android:lineSpacingExtra="2dp"
+                        android:textColor="?attr/dn_text_secondary"
+                        android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
@@ -771,7 +766,12 @@
                             android:layout_height="wrap_content"
                             android:contentDescription="AMOLED Dark" />
                     </LinearLayout>
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
+                    <View
+                        android:id="@+id/amoledDivider"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="?attr/dn_border"
+                        android:visibility="gone" />
 
                     <LinearLayout
                         android:id="@+id/saveLocationRow"
@@ -811,6 +811,34 @@
                     </LinearLayout>
                     <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
 
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingVertical="10dp">
+
+                        <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MAX TORRENT PEERS" />
+                        <Button
+                            android:id="@+id/maxPeersButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_button_secondary"
+                            android:minHeight="48dp"
+                            android:text="500 peers"
+                            android:textAllCaps="false"
+                            android:textColor="?attr/dn_text_primary"
+                            android:textSize="14sp" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Applies to the next torrent. Higher limits can use more memory and battery."
+                            android:textColor="?attr/dn_text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
+
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingVertical="10dp">
                         <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CELLULAR CONSENT" />
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Explicit tap to start each run" android:textColor="?attr/dn_text_primary" android:textSize="15sp" />
@@ -818,8 +846,8 @@
                     <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
 
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingVertical="10dp">
-                        <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CELLULAR CAP" />
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="50 MB per phase · ~100 MB max per run" android:textColor="?attr/dn_text_primary" android:textSize="15sp" />
+                        <TextView style="@style/MicroLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CELLULAR DATA" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Uncapped when allowed · Wi-Fi preferred" android:textColor="?attr/dn_text_primary" android:textSize="15sp" />
                     </LinearLayout>
                     <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/dn_border" />
 

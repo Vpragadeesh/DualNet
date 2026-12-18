@@ -22,9 +22,17 @@ class CombineDiagramView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     var wifiLabel: String = "Wi-Fi —"
-        set(value) { field = value; invalidate() }
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     var cellularLabel: String = "Cellular —"
-        set(value) { field = value; invalidate() }
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
@@ -74,6 +82,11 @@ class CombineDiagramView @JvmOverloads constructor(
         color = tertiary
     }
 
+    // Preallocated paths to avoid object allocation in onDraw during 2 Hz updates.
+    private val cellPath = Path()
+    private val wifiPath = Path()
+    private val headPath = Path()
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
@@ -88,18 +101,16 @@ class CombineDiagramView @JvmOverloads constructor(
         val ctrlX = w * 0.56f
 
         // Cellular (amber, lower path)
-        val cellPath = Path().apply {
-            moveTo(startX, botY)
-            quadTo(ctrlX, botY, mergeX, midY)
-        }
+        cellPath.rewind()
+        cellPath.moveTo(startX, botY)
+        cellPath.quadTo(ctrlX, botY, mergeX, midY)
         pathPaint.color = amber
         canvas.drawPath(cellPath, pathPaint)
 
         // Wi-Fi (teal, upper path)
-        val wifiPath = Path().apply {
-            moveTo(startX, topY)
-            quadTo(ctrlX, topY, mergeX, midY)
-        }
+        wifiPath.rewind()
+        wifiPath.moveTo(startX, topY)
+        wifiPath.quadTo(ctrlX, topY, mergeX, midY)
         pathPaint.color = teal
         canvas.drawPath(wifiPath, pathPaint)
 
@@ -125,12 +136,11 @@ class CombineDiagramView @JvmOverloads constructor(
         val arrowEndX = w * 0.94f
         canvas.drawLine(mergeX + nodeR, midY, arrowEndX, midY, arrowPaint)
         val head = dp(7f)
-        val headPath = Path().apply {
-            moveTo(arrowEndX, midY)
-            lineTo(arrowEndX - head, midY - head * 0.8f)
-            moveTo(arrowEndX, midY)
-            lineTo(arrowEndX - head, midY + head * 0.8f)
-        }
+        headPath.rewind()
+        headPath.moveTo(arrowEndX, midY)
+        headPath.lineTo(arrowEndX - head, midY - head * 0.8f)
+        headPath.moveTo(arrowEndX, midY)
+        headPath.lineTo(arrowEndX - head, midY + head * 0.8f)
         canvas.drawPath(headPath, arrowPaint)
 
         // Micro label above merge node

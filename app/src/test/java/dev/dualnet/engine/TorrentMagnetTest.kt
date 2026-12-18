@@ -1,6 +1,7 @@
 package dev.dualnet.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,5 +46,23 @@ class TorrentMagnetTest {
     fun `non magnet input passes through untouched`() {
         val url = "https://proof.ovh.net/files/10Mb.dat"
         assertEquals(url, TorrentEngine.magnetWithHttpTrackers(url))
+    }
+
+    @Test
+    fun `torrent url detector recognizes magnet and torrent file links only`() {
+        assertTrue(TorrentEngine.isTorrentUrl("magnet:?xt=urn:btih:$hex"))
+        assertTrue(TorrentEngine.isTorrentUrl("https://archlinux.org/releases/archlinux.torrent?token=1"))
+        assertFalse(TorrentEngine.isTorrentUrl("https://proof.ovh.net/files/100Mb.dat"))
+    }
+
+    @Test
+    fun `TorrentTrackers normalizes and deduplicates tracker URLs`() {
+        assertNull(TorrentTrackers.normalizeTrackerUrl("ftp://bad.example/announce"))
+        assertEquals("udp://tracker.opentrackr.org:1337/announce", TorrentTrackers.normalizeTrackerUrl("  udp://tracker.opentrackr.org:1337/announce/ "))
+        val merged = TorrentTrackers.mergeTrackers(
+            listOf("udp://tracker.opentrackr.org:1337/announce/"),
+            listOf("UDP://tracker.opentrackr.org:1337/announce", "https://tracker.tamersunion.org:443/announce"),
+        )
+        assertEquals(2, merged.size)
     }
 }

@@ -14,6 +14,7 @@ class StreamGovernor(
     private val maxStreams: Int = 4,
 ) {
     private var lastPerStreamPerMs = 0.0
+    private var lastTotalPerMs = 0.0
     private var lastStreams = 0
     private var saturated = false
     private var stallWindows = 0
@@ -21,8 +22,7 @@ class StreamGovernor(
     /**
      * Highest stream count that has not yet proved saturated. Growth stops here,
      * so a path settles at its real ceiling instead of re-growing into a level
-     * that was already shown to hurt (which oscillated one stream above and
-     * dropped back every 2 s window, on a 5G link and a Wi-Fi link alike).
+     * that was already shown to hurt.
      */
     private var ceiling = maxStreams
 
@@ -40,34 +40,34 @@ class StreamGovernor(
         require(windowMs > 0L) { "windowMs must be > 0" }
         val streams = currentStreams.coerceIn(minStreams, maxStreams)
         if (bytes <= 0L) {
-            // Nothing moved: give the path fewer streams (and let the caller
-            // treat repeated quiet windows as a stall to refresh).
+            // Nothing moved: give the path fewer streams and clear the old
+            // throughput baseline so recovery re-baselines cleanly.
             stallWindows++
+            lastPerStreamPerMs = 0.0
+            lastTotalPerMs = 0.0
             lastStreams = streams
             return maxOf(minStreams, streams - 1)
         }
         stallWindows = 0
-        val perStream = bytes.toDouble() / windowMs.toDouble() / streams.toDouble()
+        val totalPerMs = bytes.toDouble() / windowMs.toDouble()
+        val perStream = totalPerMs / streams.toDouble()
         val grew = lastStreams > 0 && streams > lastStreams
         val efficiency = if (lastPerStreamPerMs > 0.0) perStream / lastPerStreamPerMs else 1.0
+        val totalGain = if (lastTotalPerMs > 0.0) totalPerMs / lastTotalPerMs else 1.0
         val result = when {
-            grew && efficiency < 0.85 -> {
-                // The last extra stream cost more than it gained: back it out and
-                // remember that this level is the ceiling.
+            // Require at least +10% total throughput gain when adding streams:
+            // going 1 -> 2 streams with +65% total bandwidth is a clear win
+            // even though per-stream bandwidth drops to 82.5%.
+            grew && totalGain < 1.10 && efficiency < 0.85 -> {
                 saturated = true
                 ceiling = maxOf(minStreams, streams - 1)
                 maxOf(minStreams, streams - 1)
             }
-            efficiency >= 0.95 -> {
-                // Path is healthy again, but never re-grow past a level that
-                // already proved saturated on the first try.
+            efficiency >= 0.95 || (grew && totalGain >= 1.10) -> {
                 saturated = false
                 if (streams < ceiling) {
                     streams + 1
                 } else {
-                    // Sustained health right at the ceiling: the drop last time
-                    // may have been radio noise, so re-probe one level up.
-                    // Bounded to this one step, so it settles instead of oscillating.
                     healthyAtCeiling++
                     if (healthyAtCeiling >= REPROBE_WINDOWS && ceiling < maxStreams) {
                         healthyAtCeiling = 0
@@ -81,6 +81,7 @@ class StreamGovernor(
             else -> streams
         }
         lastPerStreamPerMs = perStream
+        lastTotalPerMs = totalPerMs
         lastStreams = streams
         return result
     }
@@ -91,7 +92,21 @@ class StreamGovernor(
      */
     fun onRefreshed(currentStreams: Int) {
         stallWindows = 0
+        lastPerStreamPerMs = 0.0
+        lastTotalPerMs = 0.0
         lastStreams = currentStreams
+    }
+
+    /** Back off stream ceiling and reset throughput baseline after server 429/503 throttling. */
+    fun onRateLimited(currentStreams: Int): Int {
+        val reduced = maxOf(minStreams, currentStreams / 2).let {
+            if (it == currentStreams && currentStreams > minStreams) currentStreams - 1 else it
+        }
+        saturated = true
+        ceiling = reduced
+        healthyAtCeiling = 0
+        onRefreshed(reduced)
+        return reduced
     }
 
     fun isSaturated(): Boolean = saturated

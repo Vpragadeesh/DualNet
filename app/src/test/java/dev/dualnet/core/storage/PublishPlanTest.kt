@@ -172,4 +172,14 @@ class PublishPlanTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `prioritizeMediaStoreIds ignores unowned legacy rows and selects owned rows`() {
+        val candidates = listOf(
+            33449L to null,
+            33500L to "com.other.app",
+            33582L to "dev.dualnet",
+        )
+        assertEquals(listOf(33582L), prioritizeMediaStoreIds(candidates, "dev.dualnet"))
+    }
 }
