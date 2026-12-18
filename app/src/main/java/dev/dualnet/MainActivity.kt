@@ -21,10 +21,13 @@ import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
@@ -37,17 +40,22 @@ import dev.dualnet.engine.DownloadProgress
 import dev.dualnet.engine.DownloadRequest
 import dev.dualnet.engine.DownloadResult
 import dev.dualnet.engine.DownloadState
+import dev.dualnet.engine.hasSameTorrentPanelContent
 import dev.dualnet.engine.TorrentEngine
 import dev.dualnet.engine.TorrentPeerLimit
 import dev.dualnet.service.DownloadService
 import dev.dualnet.ui.CombineDiagramView
+import dev.dualnet.ui.PieceMapView
 import dev.dualnet.ui.ThemeMode
+import dev.dualnet.ui.TorrentPanelFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
@@ -84,6 +92,16 @@ class MainActivity : Activity() {
     private lateinit var segWifi: View
     private lateinit var segCell: View
     private lateinit var segRem: View
+    private lateinit var fludPanelRoot: LinearLayout
+    private lateinit var fludTabScroll: HorizontalScrollView
+    private lateinit var fludTabRow: LinearLayout
+    private lateinit var fludPanelBody: LinearLayout
+    private var selectedFludTab = 1
+    private var fludLastProgress: DownloadProgress? = null
+    private val fludTabLabels = listOf("Details", "Status", "Files", "Trackers", "Peers", "Pieces")
+    private val fludTabRoots = mutableListOf<LinearLayout>()
+    private val fludTabIndicators = mutableListOf<View>()
+    private val fludTabTextViews = mutableListOf<TextView>()
     private var lastSegTuple: Triple<Long, Long, Long>? = null
     private lateinit var chunkCaption: TextView
     private lateinit var wifiSpeedText: TextView
@@ -145,6 +163,10 @@ class MainActivity : Activity() {
         fileTileText = findViewById(R.id.fileTileText)
         downloadSubline = findViewById(R.id.downloadSubline)
         segmentBar = findViewById(R.id.segmentBar)
+        fludPanelRoot = findViewById(R.id.fludPanelRoot)
+        fludTabScroll = findViewById(R.id.fludTabScroll)
+        fludTabRow = findViewById(R.id.fludTabRow)
+        fludPanelBody = findViewById(R.id.fludPanelBody)
         chunkCaption = findViewById(R.id.chunkCaption)
         wifiSpeedText = findViewById(R.id.wifiSpeedText)
         wifiMetaText = findViewById(R.id.wifiMetaText)
@@ -164,6 +186,7 @@ class MainActivity : Activity() {
         amoledSwitch = findViewById(R.id.amoledSwitch)
 
         initSegmentBar()
+        initFludTabs()
 
         screens = listOf(
             findViewById(R.id.screenDownload),
@@ -303,7 +326,13 @@ class MainActivity : Activity() {
             fileNameText.text = name
             fileTileText.text = tileTextFor(name)
             logText.text = DownloadService.logsSnapshot()
-            DownloadService.latestProgress?.let { renderDownloadProgress(it) }
+            setFludPanelVisible(true)
+            val restoredProgress = DownloadService.latestProgress
+            if (restoredProgress != null) {
+                renderDownloadProgress(restoredProgress)
+            } else {
+                renderFludPanel(null)
+            }
             return
         }
 
@@ -344,6 +373,8 @@ class MainActivity : Activity() {
         statusPill.setBackgroundResource(R.drawable.bg_pill_amber)
         statusPill.setTextColor(colorAttr(R.attr.dn_cellular_text))
         ratioPill.text = "PAUSED"
+        setFludPanelVisible(true)
+        renderFludPanel(null)
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -385,6 +416,7 @@ class MainActivity : Activity() {
         screens.forEachIndexed { i, screen -> screen.visibility = if (i == index) View.VISIBLE else View.GONE }
         val accent = colorAttr(R.attr.dn_accent)
         val tertiary = colorAttr(R.attr.dn_text_tertiary)
+        tabRoots.forEachIndexed { i, tab -> tab.isSelected = i == index }
         tabIndicators.forEachIndexed { i, indicator ->
             indicator.visibility = if (i == index) View.VISIBLE else View.INVISIBLE
         }
@@ -624,6 +656,8 @@ class MainActivity : Activity() {
     }
 
     private fun resetIdleDisplay(verdict: String) {
+        fludLastProgress = null
+        setFludPanelVisible(false)
         fileNameText.text = "Your file"
         fileTileText.text = "FILE"
         totalSpeedText.text = SpeedFormat.parts(0).first
@@ -661,6 +695,8 @@ class MainActivity : Activity() {
 
     private fun resetDownloadDisplay(request: DownloadRequest, keepLog: Boolean) {
         fileNameText.text = request.destFile.name
+        setFludPanelVisible(true)
+        renderFludPanel(null)
         fileTileText.text = tileTextFor(request.destFile.name)
         totalSpeedText.text = SpeedFormat.parts(0).first
         totalUnitText.text = SpeedFormat.parts(0).second
@@ -775,7 +811,7 @@ class MainActivity : Activity() {
             (DownloadService.sessionInfo?.url?.let { TorrentEngine.isTorrentUrl(it) } == true)
 
         ratioPill.text = when {
-            isMagnet -> "BITTORRENT SWARM"
+            isMagnet -> "SPLIT ESTIMATED"
             wifiBytes > 0 && cellBytes > 0 -> "2 NETWORKS LIVE"
             wifiBytes > 0 || cellBytes > 0 -> "DIRECT · NO RELAY"
             else -> "PROBING"
@@ -785,7 +821,8 @@ class MainActivity : Activity() {
         combineView.cellularLabel = "Cellular " + SpeedFormat.format(displayCellSpeed.coerceAtLeast(0L))
         combineView.contentDescription =
             "Wi-Fi ${SpeedFormat.format(displayWifiSpeed)}, cellular ${SpeedFormat.format(displayCellSpeed)}, " +
-                "combined ${SpeedFormat.format(heroBps)}"
+                "combined ${SpeedFormat.format(heroBps)}. " +
+                "For torrents, network splits are local-IP estimates, not verified routes."
 
         val snapshot = registry.networks.value
         renderTransportRow(Transport.WIFI, displayWifiSpeed, wifiBytes, p, snapshot, wifiSpeedText, wifiMetaText, wifiProgress)
@@ -874,6 +911,13 @@ class MainActivity : Activity() {
                 verdictText.setTextColor(colorAttr(R.attr.dn_text_primary))
                 verdictText.text = if (isMagnet) "Downloading from swarm…" else "Downloading…"
             }
+        }
+
+        val unchanged = selectedFludTab >= 2 && p.hasSameTorrentPanelContent(fludLastProgress)
+        fludLastProgress = p
+        setFludPanelVisible(true)
+        if (!unchanged) {
+            renderFludPanel(p)
         }
     }
 
@@ -1131,6 +1175,503 @@ class MainActivity : Activity() {
     private fun appendLog(message: String) {
         DownloadService.appendLog(message)
         logText.text = DownloadService.logsSnapshot()
+    }
+
+    // ---------- Flud-style torrent panel (inside the download card) ----------
+
+    private fun setFludPanelVisible(visible: Boolean) {
+        fludPanelRoot.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    private fun isTorrentKind(): Boolean =
+        TorrentEngine.isTorrentUrl(DownloadService.sessionInfo?.url ?: lastRequest?.url ?: "")
+
+    private fun initFludTabs() {
+        fludTabRow.removeAllViews()
+        fludTabRoots.clear(); fludTabIndicators.clear(); fludTabTextViews.clear()
+        fludTabLabels.forEachIndexed { index, label ->
+            val text = TextView(this).apply {
+                text = label.uppercase(Locale.US)
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setPadding(dp(14), dp(10), dp(14), dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+            }
+            val indicator = View(this).apply {
+                setBackgroundColor(colorAttr(R.attr.dn_accent))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2))
+            }
+            val root = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                minimumHeight = dp(48)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                addView(text)
+                addView(indicator)
+                setOnClickListener {
+                    selectedFludTab = index
+                    styleFludTabs()
+                    renderFludPanel(fludLastProgress)
+                    fludTabScroll.post {
+                        fludTabScroll.smoothScrollTo((left - dp(16)).coerceAtLeast(0), 0)
+                    }
+                }
+            }
+            fludTabRoots += root
+            fludTabIndicators += indicator
+            fludTabTextViews += text
+            fludTabRow.addView(root)
+        }
+        styleFludTabs()
+    }
+
+    private fun styleFludTabs() {
+        fludTabRoots.forEachIndexed { i, root ->
+            val selected = i == selectedFludTab
+            root.isSelected = selected
+            root.contentDescription = "${fludTabLabels[i]} tab" + if (selected) ", selected" else ""
+            fludTabIndicators[i].visibility = if (selected) View.VISIBLE else View.INVISIBLE
+            fludTabTextViews[i].apply {
+                setTextColor(colorAttr(if (selected) R.attr.dn_text_primary else R.attr.dn_text_tertiary))
+                setTypeface(typeface, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            }
+        }
+    }
+
+    private fun renderFludPanel(p: DownloadProgress?) {
+        fludPanelBody.removeAllViews()
+        when (selectedFludTab) {
+            0 -> renderFludDetails(p)
+            2 -> renderFludFiles(p)
+            3 -> renderFludTrackers(p)
+            4 -> renderFludPeers(p)
+            5 -> renderFludPieces(p)
+            else -> renderFludStatus(p)
+        }
+    }
+
+    private fun fludText(value: String, size: Float, colorAttrRes: Int, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(colorAttr(colorAttrRes))
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+
+    private fun fludStatPairRow(leftLabel: String, leftValue: String, rightLabel: String, rightValue: String) {
+        fun column(label: String, value: String, endAligned: Boolean): LinearLayout {
+            val col = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = if (endAligned) Gravity.END else Gravity.START
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(fludText(label, 11f, R.attr.dn_text_tertiary, bold = true))
+            col.addView(fludText(value, 15f, R.attr.dn_text_primary).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(2) }
+            })
+            return col
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(12) }
+            addView(column(leftLabel, leftValue, endAligned = false))
+            addView(column(rightLabel, rightValue, endAligned = true))
+        }
+        fludPanelBody.addView(row)
+    }
+
+    private fun fludLabelValue(label: String, value: String) {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(12) }
+            addView(fludText(label, 11f, R.attr.dn_text_tertiary, bold = true))
+            addView(fludText(value, 14f, R.attr.dn_text_primary).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(2) }
+                maxLines = 2
+            })
+        }
+        fludPanelBody.addView(col)
+    }
+
+    private fun fludEmpty(message: String) {
+        fludPanelBody.addView(fludText(message, 14f, R.attr.dn_text_secondary).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(12) }
+        })
+    }
+
+    private fun fludSectionTitle(title: String) {
+        fludPanelBody.addView(fludText(title, 13f, R.attr.dn_text_primary, bold = true).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4) }
+        })
+    }
+
+    private fun fludProgressLine(percent: Int): LinearLayout {
+        val clamped = percent.coerceIn(0, 100)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(colorAttr(R.attr.dn_track_bg))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(4),
+            ).apply { topMargin = dp(8) }
+        }
+        if (clamped > 0) {
+            row.addView(View(this).apply {
+                setBackgroundColor(colorAttr(R.attr.dn_accent))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, clamped.toFloat())
+            })
+        }
+        if (clamped < 100) {
+            row.addView(View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, (100 - clamped).toFloat())
+            })
+        }
+        return row
+    }
+
+    private fun renderFludStatus(p: DownloadProgress?) {
+        val torrent = isTorrentKind()
+        val name = p?.fileName ?: fileNameText.text.toString()
+        fludPanelBody.addView(fludText(name, 16f, R.attr.dn_text_primary, bold = true).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4) }
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        val stateWord = when {
+            p == null -> if (pausedRequest != null) "Paused" else "—"
+            else -> when (p.state) {
+                DownloadState.PROBING -> "Probing"
+                DownloadState.DOWNLOADING -> "Downloading"
+                DownloadState.PAUSED -> "Paused"
+                DownloadState.COMPLETE -> "Complete"
+                DownloadState.FAILED -> "Failed"
+                DownloadState.CANCELLED -> "Cancelled"
+            }
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(6) }
+            addView(fludText(stateWord, 13f, R.attr.dn_text_secondary))
+            addView(View(this@MainActivity).apply {
+                layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+            })
+            addView(
+                fludText(
+                    p?.let { TorrentPanelFormat.fmtPercent(it.downloadedBytes, it.totalBytes) } ?: "—",
+                    13f, R.attr.dn_text_secondary,
+                ),
+            )
+        }
+        fludPanelBody.addView(header)
+        val percent = if (p != null && p.totalBytes > 0L) {
+            ((p.downloadedBytes * 100L) / p.totalBytes).toInt().coerceIn(0, 100)
+        } else {
+            0
+        }
+        fludPanelBody.addView(fludProgressLine(percent))
+        val speeds = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) }
+            val down = p?.combinedSpeedBps?.let { SpeedFormat.format(it.coerceAtLeast(0L)) } ?: "—"
+            val up = if (torrent) {
+                p?.uploadSpeedBps?.let { SpeedFormat.format(it.coerceAtLeast(0L)) } ?: "—"
+            } else {
+                "—"
+            }
+            addView(fludText("↓ $down", 14f, R.attr.dn_text_primary))
+            addView(View(this@MainActivity).apply {
+                layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+            })
+            addView(fludText("↑ $up", 14f, R.attr.dn_text_primary))
+        }
+        fludPanelBody.addView(speeds)
+        val dash = "—"
+        fludStatPairRow(
+            "DOWNLOADED",
+            TorrentPanelFormat.fmtSizePair(p?.downloadedBytes, p?.totalBytes),
+            "ETA",
+            p?.let { TorrentPanelFormat.fmtEta(it.totalBytes - it.downloadedBytes, it.combinedSpeedBps) } ?: dash,
+        )
+        fludStatPairRow(
+            "LEECHERS",
+            if (torrent) TorrentPanelFormat.fmtCountPair(p?.numPeers, p?.listPeers) else dash,
+            "SEEDERS",
+            if (torrent) TorrentPanelFormat.fmtCountPair(p?.numSeeds, p?.listSeeds) else dash,
+        )
+        fludStatPairRow(
+            "UPLOADED",
+            if (torrent) TorrentPanelFormat.fmtSize(p?.uploadedBytes) else dash,
+            "SHARE RATIO",
+            if (torrent) TorrentPanelFormat.fmtShareRatio(p?.uploadedBytes, p?.downloadedBytes ?: 0L) else dash,
+        )
+        fludStatPairRow(
+            "ACTIVE TIME",
+            if (torrent) TorrentPanelFormat.fmtDuration(p?.activeDurationSec) else dash,
+            "SEEDING TIME",
+            if (torrent) TorrentPanelFormat.fmtDuration(p?.seedingDurationSec) else dash,
+        )
+        val availabilityText = if (torrent) {
+            p?.availability?.let { String.format(Locale.US, "%.2f", it) } ?: dash
+        } else {
+            dash
+        }
+        val piecesText = when {
+            torrent -> {
+                val completed = p?.completedPieces
+                val total = p?.totalPieces
+                if (completed != null && total != null) {
+                    "$completed/$total (${TorrentPanelFormat.fmtSize(p.pieceLengthBytes)})"
+                } else {
+                    dash
+                }
+            }
+            p != null && p.totalBlocks > 0 -> "${p.completedBlocks}/${p.totalBlocks}"
+            else -> dash
+        }
+        fludStatPairRow("AVAILABILITY", availabilityText, "PIECES", piecesText)
+    }
+
+    private fun renderFludDetails(p: DownloadProgress?) {
+        val torrent = isTorrentKind()
+        fludLabelValue("NAME", p?.fileName ?: fileNameText.text.toString())
+        fludLabelValue(
+            "STORAGE PATH",
+            DownloadFolder.current(this)?.label ?: "Downloads/DualNet",
+        )
+        val numberOfFiles = when {
+            torrent -> p?.files?.size?.takeIf { it > 0 }?.toString() ?: "—"
+            p != null -> "1"
+            else -> "—"
+        }
+        fludStatPairRow(
+            "TOTAL SIZE",
+            TorrentPanelFormat.fmtSize(p?.totalBytes),
+            "NUMBER OF FILES",
+            numberOfFiles,
+        )
+        fludLabelValue("HASH", DownloadService.sessionInfo?.infoHash ?: "—")
+        val dateAdded = p?.let {
+            SimpleDateFormat("d MMM yyyy HH:mm:ss", Locale.US)
+                .format(Date(System.currentTimeMillis() - it.elapsedMs))
+        } ?: "—"
+        fludLabelValue("DATE ADDED", dateAdded)
+    }
+
+    private fun fludFileRow(name: String, doneBytes: Long, totalBytes: Long) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
+        }
+        val col = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            addView(fludText(name, 14f, R.attr.dn_text_primary).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            val pct = if (totalBytes > 0L) ((doneBytes * 100L) / totalBytes).toInt().coerceIn(0, 100) else 0
+            addView(fludProgressLine(pct))
+            addView(fludText(
+                TorrentPanelFormat.fmtSizePair(doneBytes, totalBytes),
+                12f, R.attr.dn_text_secondary,
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(4) }
+            })
+        }
+        row.addView(col)
+        row.addView(CheckBox(this).apply {
+            isChecked = true
+            isEnabled = false
+            contentDescription = "Included in this download"
+        })
+        fludPanelBody.addView(row)
+    }
+
+    private fun renderFludFiles(p: DownloadProgress?) {
+        fludSectionTitle("Files")
+        if (isTorrentKind()) {
+            val files = p?.files.orEmpty()
+            if (files.isEmpty()) {
+                fludEmpty("No files yet — paste a link or magnet to begin.")
+                return
+            }
+            files.forEach { file -> fludFileRow(file.name, file.completedBytes, file.sizeBytes) }
+        } else if (p == null && lastRequest == null) {
+            fludEmpty("No files yet — paste a link or magnet to begin.")
+        } else {
+            fludFileRow(
+                fileNameText.text.toString(),
+                p?.downloadedBytes ?: 0L,
+                p?.totalBytes ?: 0L,
+            )
+        }
+    }
+
+    private fun renderFludTrackers(p: DownloadProgress?) {
+        fludSectionTitle("Trackers")
+        if (!isTorrentKind()) {
+            fludEmpty("No trackers for a direct download.")
+            return
+        }
+        val trackers = p?.trackers.orEmpty()
+        if (trackers.isEmpty()) {
+            fludEmpty("No trackers yet.")
+            return
+        }
+        trackers.forEach { tracker ->
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(10) }
+                addView(fludText(tracker.url, 14f, R.attr.dn_text_primary).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                val status = if (tracker.working == true) {
+                    buildString {
+                        append("OK")
+                        tracker.scrapeComplete?.let { append(" · $it seeders") }
+                    }
+                } else {
+                    "Not contacted yet"
+                }
+                addView(fludText(
+                    status, 12f,
+                    if (tracker.working == true) R.attr.dn_wifi_text else R.attr.dn_text_secondary,
+                ).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(2) }
+                })
+            }
+            fludPanelBody.addView(col)
+        }
+    }
+
+    private fun renderFludPeers(p: DownloadProgress?) {
+        fludSectionTitle("Peers")
+        if (!isTorrentKind()) {
+            fludEmpty("Peers only apply to torrent downloads.")
+            return
+        }
+        val peers = p?.peers.orEmpty()
+        if (peers.isEmpty()) {
+            fludEmpty("This torrent has not connected to any peers yet.")
+            return
+        }
+        peers.take(50).forEach { peer ->
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(10) }
+                addView(fludText(peer.remote.ifBlank { "—" }, 14f, R.attr.dn_text_primary).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                addView(fludText(
+                    "↓ ${SpeedFormat.format(peer.downSpeedBps.coerceAtLeast(0L))} · ↑ " +
+                        SpeedFormat.format(peer.upSpeedBps.coerceAtLeast(0L)),
+                    12f, R.attr.dn_text_secondary,
+                ).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(2) }
+                })
+                val sizes = buildString {
+                    append("${TorrentPanelFormat.fmtSize(peer.downloadedBytes)} ↓ · " +
+                        "${TorrentPanelFormat.fmtSize(peer.uploadedBytes)} ↑")
+                    if (peer.client.isNotBlank()) append(" · ${peer.client}")
+                }
+                addView(fludText(sizes, 12f, R.attr.dn_text_secondary).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(2) }
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+            }
+            fludPanelBody.addView(col)
+        }
+        val extra = peers.size - 50
+        if (extra > 0) {
+            fludPanelBody.addView(fludText("+$extra more peers", 12f, R.attr.dn_text_secondary).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(8) }
+            })
+        }
+    }
+
+    private fun renderFludPieces(p: DownloadProgress?) {
+        val torrent = isTorrentKind()
+        val bits: BooleanArray
+        if (torrent) {
+            fludSectionTitle("Pieces")
+            val total = p?.totalPieces
+            if (p == null || total == null) {
+                fludEmpty("No piece data yet.")
+                return
+            }
+            fludStatPairRow(
+                "PIECES",
+                "${p.completedPieces ?: 0}/$total",
+                "PIECE SIZE",
+                TorrentPanelFormat.fmtSize(p.pieceLengthBytes),
+            )
+            bits = p.pieceBitfield ?: BooleanArray(total) { false }
+        } else {
+            fludSectionTitle("Chunk map")
+            if (p == null || p.totalBlocks <= 0) {
+                fludEmpty("Chunk map unavailable for this download.")
+                return
+            }
+            fludStatPairRow("CHUNKS", "${p.completedBlocks}/${p.totalBlocks}", "PIECE SIZE", "—")
+            bits = BooleanArray(p.totalBlocks) { it < p.completedBlocks }
+        }
+        val done = bits.count { it }
+        val map = PieceMapView(this).apply {
+            pieces = bits
+            contentDescription = "Piece map: $done of ${bits.size} pieces complete"
+        }
+        val scroller = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(300),
+            ).apply { topMargin = dp(8) }
+            isFillViewport = false
+            addView(map, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+        fludPanelBody.addView(scroller)
     }
 
     // ---------- formatting ----------

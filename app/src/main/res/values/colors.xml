@@ -2,7 +2,7 @@
 <!-- Plexo v2 dark palette (main.css @media dark) adapted as Android tokens. -->
 <resources>
     <color name="bg">#1b1e20</color>
-    <color name="bg_secondary">#202325</color>
+    <color name="bg_secondary">#24282a</color>
     <color name="bg_tertiary">#26292c</color>
     <color name="input_bg">#242729</color>
     <color name="track_bg">#262a2d</color>
@@ -11,7 +11,7 @@
     <color name="text_secondary">#a9adb2</color>
     <color name="text_tertiary">#9aa0a6</color>
 
-    <color name="border">#2b2f33</color>
+    <color name="border">#33393d</color>
     <color name="border_strong">#3a3f44</color>
 
     <color name="wifi">#4ea89a</color>
@@ -47,7 +47,7 @@
     <color name="text_secondary_light">#4b5157</color>
     <color name="text_tertiary_light">#5f666d</color>
 
-    <color name="border_light">#ddd8cf</color>
+    <color name="border_light">#d2cbc0</color>
     <color name="border_strong_light">#b9b2a4</color>
 
     <color name="wifi_light">#2f7d6f</color>
@@ -78,7 +78,7 @@
     <color name="bg_tertiary_amoled">#0a0a0a</color>
     <color name="input_bg_amoled">#000000</color>
     <color name="track_bg_amoled">#141414</color>
-    <color name="border_amoled">#1f1f1f</color>
+    <color name="border_amoled">#282828</color>
     <color name="border_strong_amoled">#2e2e2e</color>
     <color name="wifi_bg_amoled">#02110e</color>
     <color name="cellular_bg_amoled">#110c02</color>

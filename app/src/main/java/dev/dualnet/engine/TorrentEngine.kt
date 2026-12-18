@@ -79,6 +79,27 @@ class TorrentEngine(context: Context) : DownloadBackend {
     @Volatile private var contentPath: File? = null
     @Volatile private var resolvedHash: String? = null
 
+    // Cached torrent facts for the Flud-style panel (see DownloadProgress).
+    // Cheap counters refresh every loop tick; trackers/pieces/files are
+    // resampled at most every 5 s in the status loop.
+    @Volatile private var snapUploadedBytes: Long? = null
+    @Volatile private var snapUploadSpeedBps: Long? = null
+    @Volatile private var snapNumPeers: Int? = null
+    @Volatile private var snapListPeers: Int? = null
+    @Volatile private var snapNumSeeds: Int? = null
+    @Volatile private var snapListSeeds: Int? = null
+    @Volatile private var snapActiveDurationSec: Long? = null
+    @Volatile private var snapSeedingDurationSec: Long? = null
+    @Volatile private var snapAvailability: Float? = null
+    @Volatile private var snapCompletedPieces: Int? = null
+    @Volatile private var snapTotalPieces: Int? = null
+    @Volatile private var snapPieceLengthBytes: Long? = null
+    @Volatile private var snapPieceBitfield: BooleanArray? = null
+    @Volatile private var snapPeers: List<TorrentPeerFact> = emptyList()
+    @Volatile private var snapTrackers: List<TrackerFact> = emptyList()
+    @Volatile private var snapFiles: List<TorrentFileFact> = emptyList()
+    private var lastExpensiveTorrentSampleAt = 0L
+
     fun producedContent(): File? = contentPath
     fun resolvedInfoHash(): String? = resolvedHash
 
@@ -104,6 +125,12 @@ class TorrentEngine(context: Context) : DownloadBackend {
     fun download(request: DownloadRequest, deferCompleteEmit: Boolean): DownloadResult {
         stopMode.set(TorrentStopMode.NONE)
         resolvedHash = null
+        snapUploadedBytes = null; snapUploadSpeedBps = null
+        snapNumPeers = null; snapListPeers = null; snapNumSeeds = null; snapListSeeds = null
+        snapActiveDurationSec = null; snapSeedingDurationSec = null; snapAvailability = null
+        snapCompletedPieces = null; snapTotalPieces = null; snapPieceLengthBytes = null
+        snapPieceBitfield = null; snapPeers = emptyList(); snapTrackers = emptyList(); snapFiles = emptyList()
+        lastExpensiveTorrentSampleAt = 0L
         val maxPeers = TorrentPeerLimit.read(appContext.getSharedPreferences(DownloadFolder.PREFS, Context.MODE_PRIVATE))
         val saveRoot = request.destFile.parentFile
             ?: return fail(request, "no destination folder for the torrent")
@@ -485,6 +512,61 @@ class TorrentEngine(context: Context) : DownloadBackend {
                     lastSampleAt = now
                 }
                 speed = status.downloadPayloadRate().coerceAtLeast(0).toLong()
+                runCatching {
+                    snapNumPeers = status.numPeers()
+                    snapListPeers = status.listPeers()
+                    snapNumSeeds = status.numSeeds()
+                    snapListSeeds = status.listSeeds()
+                    snapUploadedBytes = status.totalPayloadUpload()
+                    snapUploadSpeedBps = status.uploadPayloadRate().toLong()
+                    snapActiveDurationSec = status.activeDuration()
+                    snapSeedingDurationSec = status.seedingDuration()
+                }
+                if (status.hasMetadata() && now - lastExpensiveTorrentSampleAt >= 5_000L) {
+                    lastExpensiveTorrentSampleAt = now
+                    runCatching {
+                        snapTrackers = handle?.trackers()?.map { entry ->
+                            TrackerFact(
+                                url = entry.url(),
+                                working = entry.isWorking(),
+                                scrapeComplete = entry.scrapeComplete().takeIf { it >= 0 },
+                                scrapeIncomplete = entry.scrapeIncomplete().takeIf { it >= 0 },
+                            )
+                        } ?: emptyList()
+                    }
+                    runCatching {
+                        snapAvailability = handle?.pieceAvailability()
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let { it.sum().toFloat() / it.size }
+                    }
+                    runCatching {
+                        val pieceStatus = handle?.status(TorrentHandle.QUERY_PIECES)
+                        val bitfield = pieceStatus?.pieces()
+                        val total = pieceStatus?.numPieces() ?: 0
+                        if (bitfield != null && total > 0) {
+                            snapTotalPieces = total
+                            snapCompletedPieces = bitfield.count()
+                            snapPieceBitfield = BooleanArray(total) { bitfield.getBit(it) }
+                        }
+                    }
+                    runCatching {
+                        val ti = runCatching { handle?.torrentFile() }.getOrNull()
+                        if (ti != null) {
+                            snapPieceLengthBytes = ti.pieceLength().toLong()
+                            if (snapTotalPieces == null) snapTotalPieces = ti.numPieces()
+                            val storage = ti.files()
+                            val fileProgress = runCatching { handle?.fileProgress() }.getOrNull()
+                            snapFiles = (0 until storage.numFiles()).map { i ->
+                                val size = storage.fileSize(i)
+                                TorrentFileFact(
+                                    name = storage.filePath(i),
+                                    sizeBytes = size,
+                                    completedBytes = fileProgress?.getOrNull(i)?.coerceIn(0L, size) ?: 0L,
+                                )
+                            }
+                        }
+                    }
+                }
                 status.name()?.takeIf { it.isNotBlank() }?.let { name ->
                     torrentName = name
                     content = File(saveRoot, name)
@@ -551,20 +633,40 @@ class TorrentEngine(context: Context) : DownloadBackend {
                 return splitAccumulator?.totals() ?: PeerAttribution.Split()
             }
             val facts = ArrayList<PeerAttribution.Peer>(peers.size)
+            val peerFacts = ArrayList<TorrentPeerFact>(peers.size)
             for (i in 0 until peers.size) {
                 val peer = peers[i]
                 val localEndpoint = runCatching { peer.local_endpoint() }.getOrNull()
+                val remote = runCatching {
+                    val ep = peer.remote_endpoint()
+                    "${ep.address().to_string()}:${ep.port()}"
+                }.getOrNull() ?: ""
                 facts += PeerAttribution.Peer(
                     localIp = runCatching { localEndpoint?.address()?.to_string()?.substringBefore('%') }.getOrNull(),
                     totalDownload = peer.total_download,
                     downSpeed = peer.payload_down_speed.toLong(),
-                    remote = runCatching {
-                        val ep = peer.remote_endpoint()
-                        "${ep.address().to_string()}:${ep.port()}"
-                    }.getOrNull() ?: "",
+                    remote = remote,
                     localPort = runCatching { localEndpoint?.port() }.getOrNull() ?: 0,
                 )
+                val client = runCatching {
+                    val vec = peer.get_client()
+                    try {
+                        vec.map { it.toByte() }.toByteArray().toString(Charsets.UTF_8)
+                    } finally {
+                        runCatching { vec.delete() }
+                    }
+                }.getOrNull() ?: ""
+                peerFacts += TorrentPeerFact(
+                    remote = remote,
+                    client = client,
+                    downSpeedBps = peer.payload_down_speed.toLong(),
+                    upSpeedBps = peer.payload_up_speed.toLong(),
+                    downloadedBytes = peer.total_download,
+                    uploadedBytes = peer.total_upload,
+                    progress = peer.progress,
+                )
             }
+            snapPeers = peerFacts
             return splitAccumulator?.sample(facts) ?: PeerAttribution.split(facts, ipTransport)
         } finally {
             runCatching { peers.delete() }
@@ -619,7 +721,23 @@ class TorrentEngine(context: Context) : DownloadBackend {
                     sessionBytes = sessionBytes,
                     error = error,
                     fileName = fileName,
-                ),
+                    uploadedBytes = snapUploadedBytes,
+                    uploadSpeedBps = snapUploadSpeedBps,
+                    numPeers = snapNumPeers,
+                    listPeers = snapListPeers,
+                    numSeeds = snapNumSeeds,
+                    listSeeds = snapListSeeds,
+                    activeDurationSec = snapActiveDurationSec,
+                    seedingDurationSec = snapSeedingDurationSec,
+                    availability = snapAvailability,
+                    completedPieces = snapCompletedPieces,
+                    totalPieces = snapTotalPieces,
+                    pieceLengthBytes = snapPieceLengthBytes,
+                    pieceBitfield = snapPieceBitfield,
+                    peers = snapPeers,
+                    trackers = snapTrackers,
+                    files = snapFiles,
+                ).clearedForTerminal(),
             )
         }
     }

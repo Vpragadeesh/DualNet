@@ -136,6 +136,42 @@
                         </LinearLayout>
                     </LinearLayout>
 
+                    <LinearLayout
+                        android:id="@+id/fludPanelRoot"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <HorizontalScrollView
+                            android:id="@+id/fludTabScroll"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:clipToPadding="false"
+                            android:scrollbars="none">
+
+                            <LinearLayout
+                                android:id="@+id/fludTabRow"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal" />
+                        </HorizontalScrollView>
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginTop="6dp"
+                            android:background="?attr/dn_border" />
+
+                        <LinearLayout
+                            android:id="@+id/fludPanelBody"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+
                     <EditText
                         android:id="@+id/urlInput"
                         android:layout_width="match_parent"
@@ -470,7 +506,7 @@
                         style="@style/MicroLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="PER NETWORK" />
+                        android:text="PER NETWORK · TORRENT ESTIMATES" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -899,6 +935,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackground"
             android:clickable="true"
             android:contentDescription="Download tab"
             android:focusable="true"
@@ -933,6 +970,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackground"
             android:clickable="true"
             android:contentDescription="Networks tab"
             android:focusable="true"
@@ -968,6 +1006,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackground"
             android:clickable="true"
             android:contentDescription="Settings tab"
             android:focusable="true"
